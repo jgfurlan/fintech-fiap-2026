@@ -69,7 +69,6 @@ def fintech_worker_budget_velocity_insight(
     worst_deviation = Decimal("0")
     worst_deviation_pct = Decimal("0")
 
-
     for category, total_spent in spending.items():
         budget = budget_map.get(category)
         if budget is None:
