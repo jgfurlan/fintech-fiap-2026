@@ -1,11 +1,11 @@
-import os
-
-import httpx
-from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 
-from .models.api import HealthResponse, RootResponse, SupabaseHealth, UserResponse
+import httpx
+import os
+from dotenv import load_dotenv
+
+from app.models.api import HealthResponse, RootResponse, SupabaseHealth, UserResponse
 
 load_dotenv()
 
@@ -21,23 +21,28 @@ app.add_middleware(
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "http://placeholder")
 SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "placeholder")
+SUPABASE_REST_URL = f"{SUPABASE_URL}/rest/v1"
 
 
 async def get_user(authorization: str = Header(None)):
     if not authorization:
         raise HTTPException(401, "Missing Authorization header")
-
     token = authorization.removeprefix("Bearer ")
     try:
         async with httpx.AsyncClient() as client:
             resp = await client.get(
                 f"{SUPABASE_URL}/auth/v1/user",
-                headers={"apikey": SUPABASE_ANON_KEY, "Authorization": f"Bearer {token}"},
+                headers={
+                    "apikey": SUPABASE_ANON_KEY,
+                    "Authorization": f"Bearer {token}",
+                },
                 timeout=10.0,
             )
-            if resp.status_code != 200:
-                raise HTTPException(401, f"Invalid token (Supabase returned {resp.status_code})")
-            return resp.json()
+        if resp.status_code != 200:
+            raise HTTPException(
+                401, f"Invalid token (Supabase returned {resp.status_code})"
+            )
+        return resp.json()
     except httpx.HTTPStatusError as e:
         raise HTTPException(401, f"Invalid token: {e.response.text}")
     except httpx.RequestError as e:
@@ -77,3 +82,9 @@ async def root():
 @app.get("/api/me", response_model=UserResponse)
 async def me(user: dict = Depends(get_user)):
     return UserResponse(email=user.get("email"), id=user.get("id"))
+
+
+# Imported last: the router imports get_user from this module.
+from app.routers import agent as agent_router  # noqa: E402
+
+app.include_router(agent_router.router)

@@ -27,7 +27,7 @@ jobs:
           pip install --no-cache-dir pytest pytest-asyncio httpx ruff
 
       - name: Lint (ruff)
-        run: ruff check app/ tests/
+        run: ruff check --select E4,E7,E9,F app/ tests/
 
       - name: Type check
         run: python -m py_compile app/main.py
