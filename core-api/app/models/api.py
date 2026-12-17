@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 
@@ -26,3 +27,26 @@ class UserResponse(BaseModel):
 class InsightResponse(BaseModel):
     insight: str
     action_label: str
+
+
+class Transaction(BaseModel):
+    id: str
+    amount: float
+    currency: str = "BRL"
+    description: str
+    category: str = "other"
+    created_at: Optional[datetime] = None
+
+
+class Balance(BaseModel):
+    wallet_id: str
+    available: float
+    currency: str = "BRL"
+
+
+class TransactionsResponse(BaseModel):
+    transactions: list[Transaction]
+
+
+class BalanceResponse(BaseModel):
+    balance: Balance

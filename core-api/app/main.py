@@ -5,7 +5,16 @@ import httpx
 import os
 from dotenv import load_dotenv
 
-from app.models.api import HealthResponse, RootResponse, SupabaseHealth, UserResponse
+from app.models.api import (
+    Balance,
+    BalanceResponse,
+    HealthResponse,
+    RootResponse,
+    SupabaseHealth,
+    Transaction,
+    TransactionsResponse,
+    UserResponse,
+)
 
 load_dotenv()
 
@@ -82,6 +91,57 @@ async def root():
 @app.get("/api/me", response_model=UserResponse)
 async def me(user: dict = Depends(get_user)):
     return UserResponse(email=user.get("email"), id=user.get("id"))
+
+
+async def fetch_user_rows(table: str, authorization: str, params: dict) -> list:
+    # Supabase row-level security answers for the caller's token, which the
+    # user object returned by get_user does not carry.
+    token = authorization.removeprefix("Bearer ")
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(
+                f"{SUPABASE_REST_URL}/{table}",
+                headers={
+                    "apikey": SUPABASE_ANON_KEY,
+                    "Authorization": f"Bearer {token}",
+                },
+                params=params,
+                timeout=10.0,
+            )
+    except httpx.RequestError as e:
+        raise HTTPException(502, f"Supabase unreachable ({type(e).__name__})")
+    if resp.status_code != 200:
+        raise HTTPException(502, f"Failed to fetch {table} (Supabase returned {resp.status_code})")
+    return resp.json()
+
+
+@app.get("/api/transactions", response_model=TransactionsResponse)
+async def transactions(user: dict = Depends(get_user), authorization: str = Header(None)):
+    rows = await fetch_user_rows(
+        "transactions",
+        authorization,
+        {"user_id": f"eq.{user.get('id')}", "order": "created_at.desc", "limit": "50"},
+    )
+    return TransactionsResponse(transactions=[Transaction(**row) for row in rows])
+
+
+@app.get("/api/balance", response_model=BalanceResponse)
+async def balance(user: dict = Depends(get_user), authorization: str = Header(None)):
+    rows = await fetch_user_rows(
+        "wallets",
+        authorization,
+        {"user_id": f"eq.{user.get('id')}", "select": "id,available,currency"},
+    )
+    if not rows:
+        raise HTTPException(404, "No wallet found for this user")
+    wallet = rows[0]
+    return BalanceResponse(
+        balance=Balance(
+            wallet_id=wallet["id"],
+            available=wallet["available"],
+            currency=wallet.get("currency", "BRL"),
+        )
+    )
 
 
 # Imported last: the router imports get_user from this module.
