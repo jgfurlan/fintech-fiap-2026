@@ -106,11 +106,13 @@ Os dados do H2 somem quando o backend para. Se o backend estiver fora do ar, o f
 
 ## Verificações (as mesmas do CI)
 
-No macOS, com as variáveis acima:
+No macOS, na raiz do repositório (os parênteses mantêm o terminal na raiz):
 
 ```bash
-cd backend && ./mvnw -B verify
-cd frontend && npm ci && npm run lint && npm run build
+export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+export PATH="$(brew --prefix node@24)/bin:$PATH"
+(cd backend && ./mvnw -B verify)
+(cd frontend && npm ci && npm run lint && npm run build)
 ```
 
 No Windows (CMD), rode em `backend`:
