@@ -1,6 +1,6 @@
 """Budget Velocity Worker: pure math over transactions and budgets."""
 
-from datetime import date, datetime, timedelta
+from datetime import date
 from decimal import Decimal
 
 from app.models.seed import (
@@ -68,8 +68,6 @@ def fintech_worker_budget_velocity_insight(
     worst_projected_total = Decimal("0")
     worst_deviation = Decimal("0")
     worst_deviation_pct = Decimal("0")
-
-    month_start = date(today.year, today.month, 1)
 
     for category, total_spent in spending.items():
         budget = budget_map.get(category)
