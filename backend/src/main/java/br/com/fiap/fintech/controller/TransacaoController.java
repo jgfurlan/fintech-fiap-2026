@@ -17,7 +17,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/transacoes")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 @Tag(name = "Transações", description = "CRUD de transações financeiras (receitas e despesas)")
 public class TransacaoController {
 

@@ -17,7 +17,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/categorias")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 @Tag(name = "Categorias", description = "CRUD e categorização financeira (despesas/receitas)")
 public class CategoriaController {
 

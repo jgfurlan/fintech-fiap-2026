@@ -16,7 +16,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/usuarios")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 @Tag(name = "Usuários", description = "CRUD e gerenciamento de usuários do Fintech")
 public class UsuarioController {
 
