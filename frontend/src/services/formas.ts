@@ -62,5 +62,6 @@ export const resumo = objeto<Resumo>({
   despesasPorCategoria: (v) => typeof v === 'object' && v !== null && Object.values(v).every(numero),
 })
 
-/** Para os DELETE, que respondem 204 sem corpo. */
-export const vazio = (valor: unknown): valor is void => valor === undefined
+/** O corpo de um 204. Um 200 vazio ou ilegível não conta como exclusão feita. */
+export const SEM_CORPO = Symbol('204')
+export const vazio = (valor: unknown): valor is void => valor === SEM_CORPO

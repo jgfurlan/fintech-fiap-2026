@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 // Usuários sintéticos criados pelo seed do backend. O admin tem as transações de exemplo.
 export const ADMIN = { email: 'admin@fintech.com', senha: 'admin123', nome: 'Administrador Fintech' }
@@ -42,4 +42,13 @@ export async function quebrarDesenho(page: Page) {
       },
     })
   })
+}
+
+/** Chega ao controle pela ordem de tabulação, como quem não usa o mouse. */
+export async function tabularAte(page: Page, alvo: Locator, tecla: 'Tab' | 'Shift+Tab' = 'Tab') {
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press(tecla)
+    if (await alvo.evaluate((elemento) => elemento === document.activeElement)) return
+  }
+  await expect(alvo).toBeFocused()
 }

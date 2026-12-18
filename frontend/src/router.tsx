@@ -24,7 +24,7 @@ export const router = createBrowserRouter([
             children: [
               {
                 // Um erro numa tela mostra a página de erro sem derrubar o menu.
-                errorElement: <Erro />,
+                errorElement: <Erro dentroDoLayout />,
                 children: [
                   { path: '/', element: <Painel /> },
                   { path: '/transacoes', element: <Transacoes /> },

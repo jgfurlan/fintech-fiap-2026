@@ -2,12 +2,14 @@ import { useEffect } from 'react'
 import { useRouteError } from 'react-router-dom'
 import { useTitulo } from '../hooks/useTitulo'
 
-export default function Erro() {
+/** Dentro do Layout o marco principal já existe. */
+export default function Erro({ dentroDoLayout = false }: { dentroDoLayout?: boolean }) {
+  const Marco = dentroDoLayout ? 'div' : 'main'
   const erro = useRouteError()
   useTitulo('Algo deu errado')
   useEffect(() => console.error(erro), [erro])
   return (
-    <main tabIndex={-1} className="mx-auto grid max-w-md justify-items-center gap-4 p-6 py-20 text-center">
+    <Marco tabIndex={dentroDoLayout ? undefined : -1} className="mx-auto grid max-w-md justify-items-center gap-4 p-6 py-20 text-center">
       <div role="alert" className="grid gap-4">
         <h1 className="text-2xl font-semibold">Algo deu errado</h1>
         <p className="text-muted">Esta tela não pôde ser mostrada. Recarregue a página ou volte ao início.</p>
@@ -21,6 +23,6 @@ export default function Erro() {
           Voltar ao início
         </a>
       </div>
-    </main>
+    </Marco>
   )
 }

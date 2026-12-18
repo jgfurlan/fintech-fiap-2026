@@ -1,6 +1,6 @@
 // Intenção (pedido do front novo): WCAG 2.2 AA, teclado e tela estreita.
 import { expect, test } from '@playwright/test'
-import { abrirPagina, ADMIN, entrar, quebrarDesenho, semRolagemHorizontal, semViolacoes } from './apoio'
+import { abrirPagina, ADMIN, entrar, quebrarDesenho, semRolagemHorizontal, semViolacoes, tabularAte } from './apoio'
 
 for (const [nome, viewport] of [
   ['desktop', { width: 1280, height: 800 }],
@@ -52,6 +52,7 @@ for (const [nome, viewport] of [
     await quebrarDesenho(page)
     await page.reload()
     await page.getByRole('heading', { name: 'Algo deu errado' }).waitFor()
+    await expect(page.getByRole('main')).toHaveCount(1)
     await conferir()
   })
 }
@@ -91,16 +92,21 @@ test('no celular, pelo teclado, o menu abre, navega e devolve o foco', async ({ 
   await entrar(page)
   const menu = page.getByRole('button', { name: 'Menu' })
   const navegacao = page.getByRole('navigation', { name: 'Principal' })
+  const categorias = navegacao.getByRole('link', { name: 'Categorias' })
   await expect(navegacao).toBeHidden()
-  await menu.press('Enter')
+  await tabularAte(page, menu, 'Shift+Tab')
+  await page.keyboard.press('Enter')
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
-  await navegacao.getByRole('link', { name: 'Categorias' }).press('Enter')
+  await tabularAte(page, categorias)
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Categorias' })).toBeVisible()
   await expect(navegacao).toBeHidden()
   await expect(page.getByRole('main')).toBeFocused()
 
-  await menu.press('Enter')
-  await navegacao.getByRole('link', { name: 'Categorias' }).press('Enter')
+  await tabularAte(page, menu, 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await tabularAte(page, categorias)
+  await page.keyboard.press('Enter')
   await expect(navegacao).toBeHidden()
   await expect(menu).toBeFocused()
 })
@@ -108,12 +114,23 @@ test('no celular, pelo teclado, o menu abre, navega e devolve o foco', async ({ 
 test('entrar, sair e voltar do diálogo aberto pelo painel deixam o foco na tela', async ({ page }) => {
   await entrar(page)
   await expect(page.getByRole('main')).toBeFocused()
-  await page.getByRole('link', { name: 'Nova transação' }).press('Enter')
+  await tabularAte(page, page.getByRole('link', { name: 'Nova transação' }))
+  await page.keyboard.press('Enter')
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('main')).toBeFocused()
-  await page.getByRole('button', { name: 'Sair' }).press('Enter')
+  await tabularAte(page, page.getByRole('button', { name: 'Sair' }), 'Shift+Tab')
+  await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/login')
+  await expect(page.getByRole('main')).toBeFocused()
+})
+
+test('voltar pelo histórico à 404 leva o foco para ela', async ({ page }) => {
+  await page.goto('/nao-existe')
+  await page.getByRole('link', { name: 'Voltar ao início' }).click()
+  await expect(page).toHaveURL('/login')
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
   await expect(page.getByRole('main')).toBeFocused()
 })
 

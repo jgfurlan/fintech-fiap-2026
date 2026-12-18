@@ -28,7 +28,13 @@ function mensagemDoCorpo(corpo: unknown): string | undefined {
   return typeof message === 'string' ? message : undefined
 }
 
-async function pedir<T>(forma: formas.Forma<T>, caminho: string, metodo = 'GET', dados?: unknown): Promise<T> {
+async function pedir<T>(
+  forma: formas.Forma<T>,
+  caminho: string,
+  metodo = 'GET',
+  dados?: unknown,
+  vinculo?: RegExp,
+): Promise<T> {
   let resposta: Response
   try {
     resposta = await fetch(`/api${caminho}`, {
@@ -40,10 +46,9 @@ async function pedir<T>(forma: formas.Forma<T>, caminho: string, metodo = 'GET',
     throw new ApiError(SEM_SERVIDOR, 0)
   }
 
-  const corpo: unknown = resposta.status === 204 ? undefined : await resposta.json().catch(() => undefined)
+  const corpo: unknown = resposta.status === 204 ? formas.SEM_CORPO : await resposta.json().catch(() => undefined)
 
-  // O backend com message e details responde 500 a um registro ainda vinculado; só o texto o distingue.
-  if (resposta.status === 500 && /constraint/i.test(mensagemDoCorpo(corpo) ?? '')) {
+  if (resposta.status === 500 && vinculo?.test(mensagemDoCorpo(corpo) ?? '')) {
     throw new ApiError('A operação conflita com um registro vinculado.', 409)
   }
   // Um 5xx pode trazer mensagem interna do servidor; ela não vai para a tela.
@@ -63,7 +68,10 @@ export const api = {
   categorias: () => pedir(formas.lista<Categoria>(formas.categoria), '/categorias'),
   criarCategoria: (dados: DadosCategoria) => pedir(formas.categoria, '/categorias', 'POST', dados),
   salvarCategoria: (id: number, dados: DadosCategoria) => pedir(formas.categoria, `/categorias/${id}`, 'PUT', dados),
-  excluirCategoria: (id: number) => pedir(formas.vazio, `/categorias/${id}`, 'DELETE'),
+  // O backend com message e details responde 500, e não 409, à categoria com transações; só o
+  // texto do banco (H2 ou Oracle) mostra o vínculo.
+  excluirCategoria: (id: number) =>
+    pedir(formas.vazio, `/categorias/${id}`, 'DELETE', undefined, /referential integrity|ORA-02292/i),
 
   resumo: (usuarioId: number) => pedir(formas.resumo, `/transacoes/dashboard/${usuarioId}`),
   transacoes: (usuarioId: number) => pedir(formas.lista<Transacao>(formas.transacao), `/transacoes/usuario/${usuarioId}`),

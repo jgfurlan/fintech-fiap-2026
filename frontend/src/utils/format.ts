@@ -24,5 +24,12 @@ export function lerValor(texto: string): number | null {
 
 export const escreverValor = (valor: number) => valor.toFixed(2).replace('.', ',')
 
-/** O campo recusa a mudança inteira: tirar um sinal ou uma letra colada mudaria o montante. */
 export const soValor = (texto: string) => /^[\d.,]*$/.test(texto)
+
+export const SO_NUMEROS = 'Use só números, como 1234,56.'
+
+/** Letra digitada não entra. Um texto colado fica no campo, com erro: descartá-lo ou limpá-lo
+ * deixaria salvar um montante que a pessoa não informou. */
+export function recusarTecla(evento: { key: string; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void }) {
+  if (evento.key.length === 1 && !evento.ctrlKey && !evento.metaKey && !soValor(evento.key)) evento.preventDefault()
+}

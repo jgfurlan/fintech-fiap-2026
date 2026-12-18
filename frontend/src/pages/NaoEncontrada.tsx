@@ -5,7 +5,7 @@ import { useTitulo } from '../hooks/useTitulo'
 export default function NaoEncontrada() {
   useTitulo('Página não encontrada')
   return (
-    <main className="mx-auto grid min-h-dvh max-w-md content-center justify-items-center gap-4 p-6 text-center">
+    <main tabIndex={-1} className="mx-auto grid min-h-dvh max-w-md content-center justify-items-center gap-4 p-6 text-center">
       <Marca />
       <p className="text-7xl font-bold text-accent">404</p>
       <h1 className="text-2xl font-semibold">Página não encontrada</h1>

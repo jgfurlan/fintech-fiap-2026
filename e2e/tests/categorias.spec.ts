@@ -119,9 +119,29 @@ test('teto colado com sinal ou separador errado não é convertido nem salvo', a
   const dialogo = page.getByRole('dialog')
   const teto = dialogo.getByLabel('Teto mensal (R$)')
   await teto.fill('-50')
-  await expect(teto).toHaveValue('600,00')
+  await expect(teto).toHaveAccessibleDescription('Use só números, como 1234,56.')
+  await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(teto).toBeFocused()
   await teto.fill('12.34,56')
   await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
   await expect(teto).toHaveAccessibleDescription('Informe um teto maior que zero, como 500,00.')
   expect(gravacoes).toEqual([])
+})
+
+test('só o 204 confirma a exclusão', async ({ page }) => {
+  await page.route('**/api/categorias/*', (rota) => rota.fulfill({ status: 200, body: '<html></html>' }))
+  page.once('dialog', (confirmacao) => void confirmacao.accept())
+  await page.getByRole('button', { name: 'Excluir Transporte' }).click()
+  await expect(page.getByRole('alert')).toContainText('resposta inválida')
+  await expect(page.getByText('Categoria excluída.')).toHaveCount(0)
+})
+
+test('500 que só cita uma restrição, ao salvar, continua sendo falha do servidor', async ({ page }) => {
+  await page.route('**/api/categorias/*', (rota) =>
+    rota.fulfill({ status: 500, json: { message: 'could not execute statement; constraint [NOT NULL]' } }),
+  )
+  await page.getByRole('button', { name: 'Editar Transporte' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(dialogo.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
 })
