@@ -10,7 +10,7 @@ The pre-migration code is kept at the `v0-fastapi` tag.
 |---|------|-------|--------|
 | 1 | Grand Finale base | — | ✅ Complete |
 | 2 | Backend on Oracle | 1 | ✅ Complete |
-| 3 | Frontend in TypeScript and Tailwind | 1 | Open |
+| 3 | Frontend in TypeScript and Tailwind | 1 | ✅ Complete |
 | 4 | Secure login | 2, 3 | Open |
 | 5 | Course feature set ("Quadro 5") | 4 | Open |
 | 6 | FIAP delivery | 5 | Open |
@@ -35,7 +35,7 @@ Spring Boot backend (`backend/`) and React + Vite frontend (`frontend/`) replace
 - Errors as `ProblemDetail`, no internal message on 500, CORS limited to the frontend origin
 - JUnit 5 + MockMvc tests for each controller
 
-## 3. Frontend in TypeScript and Tailwind
+## 3. Frontend in TypeScript and Tailwind ✅
 
 - Strict TypeScript; Tailwind 4 replaces the custom CSS, following the mock in `assets/`
 - ESLint replaces oxlint; inline SVG replaces `lucide-react`

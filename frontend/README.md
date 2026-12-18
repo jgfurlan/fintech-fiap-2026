@@ -1,16 +1,26 @@
-# React + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+SPA em React 19 com TypeScript estrito, Vite, React Router e Tailwind CSS 4. O visual segue o mock em [`assets/`](../assets).
 
-Currently, two official plugins are available:
+```bash
+npm ci
+npm run dev
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Abra <http://localhost:5173> com o backend no ar. O Vite repassa `/api` para `http://localhost:8080`; a variável `API_TARGET` muda o destino.
 
-## React Compiler
+| Comando | O que faz |
+|---|---|
+| `npm run typecheck` | confere os tipos |
+| `npm run lint` | ESLint |
+| `npm run build` | confere os tipos e gera `dist/` |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Onde fica cada coisa
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```
+src/pages/       uma tela por arquivo
+src/components/  peças usadas por mais de uma tela
+src/services/    chamadas à API; falha vira erro na tela
+src/auth/        usuário da sessão
+src/index.css    cores do tema (Tailwind)
+```

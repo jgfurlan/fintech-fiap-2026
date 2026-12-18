@@ -1,0 +1,63 @@
+// Intenção (pedido do front novo e regras de formulário do curso): campos obrigatórios, data com
+// calendário nativo, valor só numérico, e o CRUD gravando na API.
+import { expect, test } from '@playwright/test'
+import { abrirPagina, entrar } from './apoio'
+
+test.beforeEach(async ({ page }) => {
+  await entrar(page)
+  await abrirPagina(page, 'Transações')
+})
+
+test('envio incompleto é barrado campo a campo e o valor só aceita números', async ({ page }) => {
+  await page.getByRole('button', { name: 'Nova transação' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Nova transação' })
+  const data = dialogo.getByLabel('Data')
+  await expect(data).toHaveAttribute('type', 'date')
+  await data.fill('')
+  await dialogo.getByRole('button', { name: 'Criar transação' }).click()
+
+  await expect(dialogo.getByLabel('Descrição')).toBeFocused()
+  await expect(dialogo.getByLabel('Descrição')).toHaveAttribute('aria-invalid', 'true')
+  await expect(dialogo.getByLabel('Valor (R$)')).toHaveAccessibleDescription('Informe um valor maior que zero, como 1234,56.')
+  await expect(data).toHaveAccessibleDescription('Informe uma data válida.')
+  await expect(dialogo.getByLabel('Categoria')).toHaveAccessibleDescription('Escolha uma categoria.')
+  await expect(dialogo.getByLabel('Observação (opcional)')).not.toHaveAttribute('required')
+
+  await dialogo.getByLabel('Valor (R$)').pressSequentially('R$ 1a2,5x')
+  await expect(dialogo.getByLabel('Valor (R$)')).toHaveValue('12,5')
+})
+
+test('cria, busca, filtra, edita e exclui', async ({ page }) => {
+  await page.getByRole('button', { name: 'Nova transação' }).click()
+  let dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Descrição').fill('Farmácia do bairro')
+  await dialogo.getByLabel('Valor (R$)').fill('1.045,90')
+  await dialogo.getByLabel('Data').fill('2026-03-09')
+  await dialogo.getByLabel('Categoria').selectOption({ label: 'Alimentação & Mercado' })
+  await dialogo.getByRole('button', { name: 'Criar transação' }).click()
+  await expect(page.getByText('Transação criada.')).toBeVisible()
+
+  await page.getByLabel('Buscar').fill('farmácia')
+  const linha = page.getByRole('row').filter({ hasText: 'Farmácia do bairro' })
+  await expect(page.getByRole('row')).toHaveCount(2)
+  await expect(linha).toContainText('- R$ 1.045,90')
+  await expect(linha).toContainText('09/03/2026')
+
+  await page.getByRole('button', { name: 'Receitas' }).click()
+  await expect(page.getByText('0 transações')).toBeVisible()
+  await page.getByRole('button', { name: 'Despesas' }).click()
+  await expect(page.getByRole('button', { name: 'Despesas' })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: 'Editar Farmácia do bairro' }).click()
+  dialogo = page.getByRole('dialog', { name: 'Editar transação' })
+  await expect(dialogo.getByLabel('Valor (R$)')).toHaveValue('1045,90')
+  await dialogo.getByLabel('Valor (R$)').fill('52,30')
+  await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.getByText('Transação atualizada.')).toBeVisible()
+  await expect(linha).toContainText('- R$ 52,30')
+
+  page.once('dialog', (confirmacao) => void confirmacao.accept())
+  await page.getByRole('button', { name: 'Excluir Farmácia do bairro' }).click()
+  await expect(page.getByText('Transação excluída.')).toBeVisible()
+  await expect(linha).toHaveCount(0)
+})

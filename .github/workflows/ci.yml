@@ -84,7 +84,7 @@ jobs:
           tail -n 30 "$HOME/.colima/_lima/colima/ha.stderr.log" || true
 
   frontend:
-    name: Frontend — lint & build
+    name: Frontend — typecheck, lint & build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -102,6 +102,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
 
       - name: Lint
         run: npm run lint
