@@ -16,6 +16,9 @@ Object.assign(env, {
   SERVER_ADDRESS: '127.0.0.1',
   // O perfil dev carrega os usuários sintéticos num banco vazio.
   SPRING_PROFILES_ACTIVE: 'dev',
+  // Sem isto o script do Maven lê mavenrc (/etc, ~/.mavenrc, mavenrc_pre no Windows) e um arquivo
+  // da máquina poderia reintroduzir opções de JVM e do Spring depois do filtro acima.
+  MAVEN_SKIP_RC: '1',
 })
 
 const windows = process.platform === 'win32'
