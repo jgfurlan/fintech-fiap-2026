@@ -5,7 +5,6 @@ export interface Sessao {
   usuario: Usuario | null
   entrar: (email: string, senha: string) => Promise<void>
   sair: () => void
-  atualizarUsuario: (usuario: Usuario) => void
 }
 
 export const SessaoContext = createContext<Sessao | null>(null)

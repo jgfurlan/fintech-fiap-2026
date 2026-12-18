@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
 import Layout from './components/Layout'
+import Raiz from './components/Raiz'
 import RequireAuth from './components/RequireAuth'
 import Categorias from './pages/Categorias'
 import Erro from './pages/Erro'
@@ -11,6 +12,7 @@ import Transacoes from './pages/Transacoes'
 
 export const router = createBrowserRouter([
   {
+    element: <Raiz />,
     errorElement: <Erro />,
     children: [
       { path: '/login', element: <Login /> },

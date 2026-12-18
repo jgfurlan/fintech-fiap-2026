@@ -16,12 +16,13 @@ export function hoje() {
 
 /** Lê um valor digitado em pt-BR ("1.234,56", "1234,5" ou "1234.56"); null se não for um valor. */
 export function lerValor(texto: string): number | null {
-  const semMilhar = texto.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(texto) ? texto.replaceAll('.', '') : texto
-  const normalizado = semMilhar.replace(',', '.')
+  const agrupado = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(texto)
+  const normalizado = (agrupado ? texto.replaceAll('.', '') : texto).replace(',', '.')
   // As colunas de dinheiro têm 10 dígitos antes da vírgula.
   return /^\d{1,10}(\.\d{1,2})?$/.test(normalizado) ? Number(normalizado) : null
 }
 
 export const escreverValor = (valor: number) => valor.toFixed(2).replace('.', ',')
 
-export const soValor = (texto: string) => texto.replace(/[^\d.,]/g, '')
+/** O campo recusa a mudança inteira: tirar um sinal ou uma letra colada mudaria o montante. */
+export const soValor = (texto: string) => /^[\d.,]*$/.test(texto)

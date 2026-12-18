@@ -91,7 +91,7 @@ function Formulario({ transacao, categorias, aoSalvar, aoCancelar }: PropsFormul
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="valor" rotulo="Valor (R$)" erro={erros.valor}>
-          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={valor} onChange={(e) => setValor(soValor(e.target.value))} />}
+          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={valor} onChange={(e) => soValor(e.target.value) && setValor(e.target.value)} />}
         </Campo>
         <Campo id="data" rotulo="Data" erro={erros.data}>
           {(controle) => <input {...controle} type="date" className="control" value={data} onChange={(e) => setData(e.target.value)} />}
@@ -250,7 +250,7 @@ export default function Transacoes() {
                         <Valor transacao={t} />
                       </span>
                     </td>
-                    <td className="hidden py-2 pr-3 lg:table-cell">{t.categoriaNome}</td>
+                    <td className="hidden py-2 pr-3 wrap-anywhere lg:table-cell">{t.categoriaNome}</td>
                     <td className="hidden py-2 pr-3 lg:table-cell">{formatarData(t.data)}</td>
                     <td className="hidden py-2 pr-3 text-right sm:table-cell">
                       <Valor transacao={t} />

@@ -49,7 +49,7 @@ function Distribuicao({ gastos, total }: { gastos: [string, number][]; total: nu
         {fatias.map((f) => (
           <li key={f.nome} className="flex gap-2 text-sm">
             <span aria-hidden="true" className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.cor }} />
-            <span>
+            <span className="min-w-0 wrap-anywhere">
               <span className="block">{f.nome}</span>
               <span className="block text-muted">
                 {formatarMoeda(f.valor)} ({Math.round(f.parte)}%)
@@ -104,8 +104,8 @@ export default function Painel() {
               ) : (
                 <ul className="divide-y divide-line">
                   {dados.ultimasTransacoes.map((t) => (
-                    <li key={t.id} className="flex items-center justify-between gap-3 py-3">
-                      <span className="min-w-0">
+                    <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <span className="min-w-0 flex-1 basis-40 wrap-anywhere">
                         <span className="block text-sm font-medium">{t.descricao}</span>
                         <span className="block text-xs text-muted">
                           {t.categoriaNome} · {formatarData(t.data)}

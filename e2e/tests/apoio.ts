@@ -32,3 +32,14 @@ export async function semRolagemHorizontal(page: Page) {
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(sobra).toBe(0)
 }
+
+/** Faz o desenho da tela lançar, como uma falha de código: é o que leva à página "Algo deu errado". */
+export async function quebrarDesenho(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(Intl.NumberFormat.prototype, 'format', {
+      get: () => {
+        throw new Error('falha provocada pelo teste')
+      },
+    })
+  })
+}

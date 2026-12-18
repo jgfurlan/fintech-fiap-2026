@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "playwright test",
+    "test": "node --max-old-space-size=2048 node_modules/@playwright/test/cli.js test",
     "typecheck": "tsc --noEmit",
     "browsers": "playwright install chromium firefox"
   },

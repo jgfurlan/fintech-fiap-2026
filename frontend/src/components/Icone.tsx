@@ -19,6 +19,13 @@ const CAMINHOS = {
   carteira: 'M3 7h15v-3H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16V7M17 13.500h.01',
   entrada: 'M7 17 17 7M9 7h8v8',
   saida: 'M7 7l10 10M17 9v8H9',
+  tag: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01',
+  'shopping-cart': 'M3 4h2l2.5 11h10l2.5-8H6M9 20h.01M17 20h.01',
+  home: 'M3 11l9-8 9 8M5 10v10h14V10',
+  car: 'M3 16v-4l2-1 3-5h8l3 5 2 1v4h-2M3 16h2M9 16h6M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14c2 3 6 3 8 0M9 9h.01M15 9h.01',
+  briefcase: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18',
+  'dollar-sign': 'M12 2v20M17 5H10a3.5 3.5 0 0 0 0 7h4a3.5 3.5 0 0 1 0 7H6',
 } as const
 
 export type NomeIcone = keyof typeof CAMINHOS
@@ -26,6 +33,7 @@ export type NomeIcone = keyof typeof CAMINHOS
 export default function Icone({ nome, className = 'size-5' }: { nome: NomeIcone; className?: string }) {
   return (
     <svg
+      data-icone={nome}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

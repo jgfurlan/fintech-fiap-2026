@@ -1,6 +1,6 @@
 // Gera as capturas de tela para revisão visual; só roda quando CAPTURAS aponta uma pasta.
 import { test } from '@playwright/test'
-import { abrirPagina, entrar } from './apoio'
+import { abrirPagina, entrar, quebrarDesenho } from './apoio'
 
 const pasta = process.env.CAPTURAS
 
@@ -38,12 +38,18 @@ for (const [nome, viewport] of [
     await page.getByRole('heading', { name: 'Transporte' }).waitFor()
     await foto('categorias')
     await abrirPagina(page, 'Perfil')
-    await page.getByLabel('Nome').waitFor()
+    await page.getByRole('main').locator('dl').waitFor()
     await foto('perfil')
 
     await page.route('**/api/**', (rota) => rota.abort())
     await abrirPagina(page, 'Início')
     await page.getByRole('alert').waitFor()
     await foto('api-fora')
+
+    await page.unroute('**/api/**')
+    await quebrarDesenho(page)
+    await page.reload()
+    await page.getByRole('heading', { name: 'Algo deu errado' }).waitFor()
+    await foto('erro')
   })
 }

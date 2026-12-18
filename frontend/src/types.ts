@@ -10,14 +10,6 @@ export interface Usuario {
   dataCadastro: string
 }
 
-export interface DadosUsuario {
-  nome: string
-  email: string
-  senha: string
-  cpf: string
-  telefone: string
-}
-
 export interface Categoria {
   id: number
   nome: string

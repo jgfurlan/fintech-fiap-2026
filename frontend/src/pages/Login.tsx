@@ -46,7 +46,7 @@ export default function Login() {
   if (usuario) return <Navigate to={state?.de ?? '/'} replace />
 
   return (
-    <main className="grid min-h-dvh content-start lg:grid-cols-2 lg:content-stretch">
+    <main tabIndex={-1} className="grid min-h-dvh content-start lg:grid-cols-2 lg:content-stretch">
       <section className="relative grid content-start gap-6 overflow-hidden p-6 lg:p-12 lg:pb-64">
         <Marca grande />
         <p className="max-w-sm text-3xl font-semibold text-balance lg:mt-6 lg:text-5xl">

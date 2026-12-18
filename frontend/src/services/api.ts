@@ -2,11 +2,9 @@ import type {
   Categoria,
   DadosCategoria,
   DadosTransacao,
-  DadosUsuario,
-  Resumo,
   Transacao,
-  Usuario,
 } from '../types'
+import * as formas from './formas'
 
 export class ApiError extends Error {
   readonly status: number
@@ -30,7 +28,7 @@ function mensagemDoCorpo(corpo: unknown): string | undefined {
   return typeof message === 'string' ? message : undefined
 }
 
-async function pedir<T>(caminho: string, metodo = 'GET', dados?: unknown): Promise<T> {
+async function pedir<T>(forma: formas.Forma<T>, caminho: string, metodo = 'GET', dados?: unknown): Promise<T> {
   let resposta: Response
   try {
     resposta = await fetch(`/api${caminho}`, {
@@ -42,33 +40,34 @@ async function pedir<T>(caminho: string, metodo = 'GET', dados?: unknown): Promi
     throw new ApiError(SEM_SERVIDOR, 0)
   }
 
+  const corpo: unknown = resposta.status === 204 ? undefined : await resposta.json().catch(() => undefined)
+
+  // O backend com message e details responde 500 a um registro ainda vinculado; só o texto o distingue.
+  if (resposta.status === 500 && /constraint/i.test(mensagemDoCorpo(corpo) ?? '')) {
+    throw new ApiError('A operação conflita com um registro vinculado.', 409)
+  }
   // Um 5xx pode trazer mensagem interna do servidor; ela não vai para a tela.
   if (resposta.status >= 500) throw new ApiError(SEM_SERVIDOR, resposta.status)
-  if (resposta.status === 204) return undefined as T
-
-  const corpo: unknown = await resposta.json().catch(() => undefined)
   if (!resposta.ok) {
     throw new ApiError(mensagemDoCorpo(corpo) ?? `O pedido falhou (erro ${resposta.status}).`, resposta.status)
   }
-  if (corpo === undefined) throw new ApiError('O servidor mandou uma resposta inválida.', resposta.status)
-  return corpo as T
+  if (!forma(corpo)) throw new ApiError('O servidor mandou uma resposta inválida.', resposta.status)
+  return corpo
 }
 
 export const api = {
-  entrar: (email: string, senha: string) =>
-    pedir<{ usuario: Usuario }>('/auth/login', 'POST', { email, senha }),
+  entrar: (email: string, senha: string) => pedir(formas.login, '/auth/login', 'POST', { email, senha }),
 
-  usuario: (id: number) => pedir<Usuario>(`/usuarios/${id}`),
-  salvarUsuario: (id: number, dados: DadosUsuario) => pedir<Usuario>(`/usuarios/${id}`, 'PUT', dados),
+  usuario: (id: number) => pedir(formas.usuario, `/usuarios/${id}`),
 
-  categorias: () => pedir<Categoria[]>('/categorias'),
-  criarCategoria: (dados: DadosCategoria) => pedir<Categoria>('/categorias', 'POST', dados),
-  salvarCategoria: (id: number, dados: DadosCategoria) => pedir<Categoria>(`/categorias/${id}`, 'PUT', dados),
-  excluirCategoria: (id: number) => pedir<void>(`/categorias/${id}`, 'DELETE'),
+  categorias: () => pedir(formas.lista<Categoria>(formas.categoria), '/categorias'),
+  criarCategoria: (dados: DadosCategoria) => pedir(formas.categoria, '/categorias', 'POST', dados),
+  salvarCategoria: (id: number, dados: DadosCategoria) => pedir(formas.categoria, `/categorias/${id}`, 'PUT', dados),
+  excluirCategoria: (id: number) => pedir(formas.vazio, `/categorias/${id}`, 'DELETE'),
 
-  resumo: (usuarioId: number) => pedir<Resumo>(`/transacoes/dashboard/${usuarioId}`),
-  transacoes: (usuarioId: number) => pedir<Transacao[]>(`/transacoes/usuario/${usuarioId}`),
-  criarTransacao: (dados: DadosTransacao) => pedir<Transacao>('/transacoes', 'POST', dados),
-  salvarTransacao: (id: number, dados: DadosTransacao) => pedir<Transacao>(`/transacoes/${id}`, 'PUT', dados),
-  excluirTransacao: (id: number) => pedir<void>(`/transacoes/${id}`, 'DELETE'),
+  resumo: (usuarioId: number) => pedir(formas.resumo, `/transacoes/dashboard/${usuarioId}`),
+  transacoes: (usuarioId: number) => pedir(formas.lista<Transacao>(formas.transacao), `/transacoes/usuario/${usuarioId}`),
+  criarTransacao: (dados: DadosTransacao) => pedir(formas.transacao, '/transacoes', 'POST', dados),
+  salvarTransacao: (id: number, dados: DadosTransacao) => pedir(formas.transacao, `/transacoes/${id}`, 'PUT', dados),
+  excluirTransacao: (id: number) => pedir(formas.vazio, `/transacoes/${id}`, 'DELETE'),
 }

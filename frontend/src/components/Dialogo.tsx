@@ -15,7 +15,11 @@ export default function Dialogo({ titulo, aoFechar, children }: Props) {
   useLayoutEffect(() => {
     const dialogo = ref.current
     dialogo?.showModal()
-    return () => dialogo?.close()
+    return () => {
+      dialogo?.close()
+      // Quem abriu pode já ter saído da tela, como o link do painel.
+      if (document.activeElement === document.body) document.querySelector('main')?.focus()
+    }
   }, [])
 
   return (

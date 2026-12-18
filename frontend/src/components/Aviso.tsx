@@ -4,7 +4,7 @@ export function Falha({ mensagem, aoTentar }: { mensagem: string; aoTentar?: () 
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-negative p-4">
       <Icone nome="alerta" className="size-5 text-negative" />
-      <p className="min-w-0 flex-1 basis-48">{mensagem}</p>
+      <p className="min-w-0 flex-1 basis-48 wrap-anywhere">{mensagem}</p>
       {aoTentar && (
         <button type="button" className="btn-secondary" onClick={aoTentar}>
           Tentar de novo

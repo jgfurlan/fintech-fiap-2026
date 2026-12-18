@@ -61,3 +61,20 @@ test('cria, busca, filtra, edita e exclui', async ({ page }) => {
   await expect(page.getByText('Transação excluída.')).toBeVisible()
   await expect(linha).toHaveCount(0)
 })
+
+test('valor colado com sinal ou separador errado não é convertido nem salvo', async ({ page }) => {
+  const gravacoes: string[] = []
+  page.on('request', (pedido) => pedido.method() !== 'GET' && gravacoes.push(pedido.url()))
+  await page.getByRole('button', { name: 'Nova transação' }).click()
+  const dialogo = page.getByRole('dialog')
+  const valor = dialogo.getByLabel('Valor (R$)')
+  await dialogo.getByLabel('Descrição').fill('Padaria')
+  await dialogo.getByLabel('Categoria').selectOption({ label: 'Alimentação & Mercado' })
+  await valor.fill('-50')
+  await expect(valor).toHaveValue('')
+  await valor.fill('12.34,56')
+  await dialogo.getByRole('button', { name: 'Criar transação' }).click()
+  await expect(valor).toHaveAccessibleDescription('Informe um valor maior que zero, como 1234,56.')
+  await expect(valor).toHaveValue('12.34,56')
+  expect(gravacoes).toEqual([])
+})

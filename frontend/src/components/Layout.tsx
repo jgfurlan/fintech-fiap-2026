@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSessao, useUsuario } from '../auth/context'
 import Icone, { type NomeIcone } from './Icone'
@@ -18,15 +18,7 @@ export default function Layout() {
   // O menu do celular vale só para a página em que foi aberto: navegar o fecha.
   const [abertoEm, setAbertoEm] = useState<string | null>(null)
   const aberto = abertoEm === pathname
-  const conteudo = useRef<HTMLElement>(null)
-  const paginaAnterior = useRef(pathname)
-
-  // Numa SPA a troca de página não move o foco; sem isto o leitor de tela fica no menu.
-  useEffect(() => {
-    if (paginaAnterior.current === pathname) return
-    paginaAnterior.current = pathname
-    conteudo.current?.focus()
-  }, [pathname])
+  const botaoDoMenu = useRef<HTMLButtonElement>(null)
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[16rem_1fr]">
@@ -38,6 +30,7 @@ export default function Layout() {
         <div className="flex items-center justify-between p-4 md:p-5">
           <Marca />
           <button
+            ref={botaoDoMenu}
             type="button"
             className="btn-icon md:hidden"
             aria-expanded={aberto}
@@ -57,7 +50,11 @@ export default function Layout() {
                   <NavLink
                     to={item.para}
                     end={item.para === '/'}
-                    onClick={() => setAbertoEm(null)}
+                    onClick={() => {
+                      setAbertoEm(null)
+                      // Na mesma página o foco não muda sozinho, e o link some com o menu do celular.
+                      if (item.para === pathname) botaoDoMenu.current?.focus()
+                    }}
                     className={({ isActive }) =>
                       `flex min-h-11 items-center gap-3 rounded-lg border-l-3 px-3 text-sm ${
                         isActive
@@ -78,7 +75,7 @@ export default function Layout() {
             <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-bg">
               {usuario.nome.slice(0, 1).toUpperCase()}
             </span>
-            <span className="min-w-0 flex-1 text-sm font-medium wrap-break-word">{usuario.nome}</span>
+            <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">{usuario.nome}</span>
             <button type="button" className="btn-icon" onClick={sair} aria-label="Sair">
               <Icone nome="sair" />
             </button>
@@ -86,7 +83,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <main id="conteudo" ref={conteudo} tabIndex={-1} className="mx-auto grid w-full max-w-6xl min-w-0 content-start gap-5 p-4 md:p-8">
+      <main id="conteudo" tabIndex={-1} className="mx-auto grid w-full max-w-6xl min-w-0 content-start gap-5 p-4 md:p-8">
         <Outlet />
       </main>
     </div>

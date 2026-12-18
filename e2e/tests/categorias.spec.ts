@@ -27,11 +27,12 @@ test('exige os campos, cria, edita e exclui', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Editar Saúde' }).click()
   dialogo = page.getByRole('dialog', { name: 'Editar categoria' })
-  // Receita não tem teto: o campo some.
+  // Receita não mostra o campo de teto, e o que já estava salvo continua.
   await dialogo.getByLabel('Tipo').selectOption({ label: 'Receita' })
   await expect(dialogo.getByLabel('Teto mensal (R$)')).toHaveCount(0)
   await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
-  await expect(cartao).toContainText('Sem teto')
+  await expect(cartao).toContainText('Receita')
+  await expect(cartao).toContainText('R$ 350,00')
 
   page.once('dialog', (confirmacao) => void confirmacao.accept())
   await page.getByRole('button', { name: 'Excluir Saúde' }).click()
@@ -54,6 +55,7 @@ test('categoria com transações não é excluída e a tela explica', async ({ p
   page.once('dialog', (confirmacao) => void confirmacao.accept())
   await page.getByRole('button', { name: 'Excluir Transporte' }).click()
   await expect(page.getByRole('alert')).toContainText('Não foi possível excluir "Transporte"')
+  await expect(page.getByRole('alert')).toContainText('mude a categoria delas antes')
   await expect(page.getByRole('heading', { name: 'Transporte' })).toBeVisible()
 })
 
@@ -94,4 +96,32 @@ test('erro de validação da API mostra a mensagem de cada campo', async ({ page
   await dialogo.getByLabel('Teto mensal (R$)').fill('100')
   await dialogo.getByRole('button', { name: 'Criar categoria' }).click()
   await expect(dialogo.getByRole('alert')).toContainText('O nome da categoria é obrigatório')
+})
+
+test('API fora ao excluir não vira conselho sobre transações', async ({ page }) => {
+  // O proxy do Vite responde 500 sem corpo quando o backend está fora.
+  await page.route('**/api/categorias/*', (rota) => rota.fulfill({ status: 500 }))
+  page.once('dialog', (confirmacao) => void confirmacao.accept())
+  await page.getByRole('button', { name: 'Excluir Transporte' }).click()
+  await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
+  await expect(page.getByRole('alert')).not.toContainText('mude a categoria')
+})
+
+test('o cartão mostra o ícone salvo', async ({ page }) => {
+  const cartao = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Transporte' }) })
+  await expect(cartao.locator('[data-icone="car"]')).toBeVisible()
+})
+
+test('teto colado com sinal ou separador errado não é convertido nem salvo', async ({ page }) => {
+  const gravacoes: string[] = []
+  page.on('request', (pedido) => pedido.method() !== 'GET' && gravacoes.push(pedido.url()))
+  await page.getByRole('button', { name: 'Editar Transporte' }).click()
+  const dialogo = page.getByRole('dialog')
+  const teto = dialogo.getByLabel('Teto mensal (R$)')
+  await teto.fill('-50')
+  await expect(teto).toHaveValue('600,00')
+  await teto.fill('12.34,56')
+  await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(teto).toHaveAccessibleDescription('Informe um teto maior que zero, como 500,00.')
+  expect(gravacoes).toEqual([])
 })

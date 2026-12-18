@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
 
-// Vale para o executor, os workers e o Vite; aqui para funcionar também no CMD do Windows.
-process.env.NODE_OPTIONS ??= '--max-old-space-size=2048'
+// Vale para os workers e o Vite; o executor recebe o mesmo limite no script de teste do package.json.
+// Vem por último para vencer um limite maior herdado do terminal.
+process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=2048`.trim()
 
 // Só localhost. As portas mudam por variável quando as padrão estão ocupadas.
 const portaApi = process.env.E2E_API_PORT ?? '8080'
@@ -28,22 +29,31 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--disable-gpu'] } } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    ...(temEdge ? [{ name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        launchOptions: { firefoxUserPrefs: { 'layers.acceleration.disabled': true, 'gfx.webrender.software': true } },
+      },
+    },
+    ...(temEdge
+      ? [{ name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge', launchOptions: { args: ['--disable-gpu'] } } }]
+      : []),
   ],
   webServer: [
     {
       command: process.platform === 'win32' ? 'mvnw.cmd -q spring-boot:run' : './mvnw -q spring-boot:run',
       cwd: '../backend',
-      env: { SERVER_PORT: portaApi },
-      url: `http://localhost:${portaApi}/api/categorias`,
+      // Banco descartável com senhas de exemplo: não escuta fora desta máquina.
+      env: { SERVER_PORT: portaApi, SERVER_ADDRESS: '127.0.0.1' },
+      url: `http://127.0.0.1:${portaApi}/api/categorias`,
       timeout: 180_000,
       reuseExistingServer: false,
     },
     {
       command: `npm run dev -- --port ${portaWeb} --strictPort`,
       cwd: '../frontend',
-      env: { API_TARGET: `http://localhost:${portaApi}` },
+      env: { API_TARGET: `http://127.0.0.1:${portaApi}` },
       url: `http://localhost:${portaWeb}`,
       reuseExistingServer: false,
     },

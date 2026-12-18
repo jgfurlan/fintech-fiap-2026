@@ -3,7 +3,7 @@ import { Carregando, Confirmacao, Falha } from '../components/Aviso'
 import Cabecalho from '../components/Cabecalho'
 import Campo from '../components/Campo'
 import Dialogo from '../components/Dialogo'
-import Icone from '../components/Icone'
+import Icone, { type NomeIcone } from '../components/Icone'
 import { useDados } from '../hooks/useDados'
 import { useFormulario } from '../hooks/useFormulario'
 import { api, type ApiError } from '../services/api'
@@ -12,7 +12,7 @@ import { escreverValor, formatarMoeda, lerValor, soValor } from '../utils/format
 
 const TIPOS: Record<TipoCategoria, string> = { DESPESA: 'Despesa', RECEITA: 'Receita', AMBOS: 'Receita e despesa' }
 
-const ICONES: Record<string, string> = {
+const ICONES = {
   tag: 'Geral',
   'shopping-cart': 'Mercado e compras',
   home: 'Moradia',
@@ -20,7 +20,11 @@ const ICONES: Record<string, string> = {
   smile: 'Lazer',
   briefcase: 'Trabalho',
   'dollar-sign': 'Finanças',
-}
+} satisfies Partial<Record<NomeIcone, string>>
+
+// A API aceita qualquer texto como ícone.
+const iconeDaCategoria = (icone: string | null): NomeIcone =>
+  icone && Object.hasOwn(ICONES, icone) ? (icone as keyof typeof ICONES) : 'tag'
 
 interface PropsFormulario {
   categoria: Categoria | null
@@ -49,7 +53,8 @@ function Formulario({ categoria, aoSalvar, aoCancelar }: PropsFormulario) {
         descricao: descricao.trim(),
         tipo,
         icone,
-        limiteMensal: temTeto ? lerValor(limite) : null,
+        // Receita não mostra o campo, então o teto que já estava salvo não é mexido.
+        limiteMensal: temTeto ? lerValor(limite) : (categoria?.limiteMensal ?? null),
       }),
   )
 
@@ -89,7 +94,7 @@ function Formulario({ categoria, aoSalvar, aoCancelar }: PropsFormulario) {
       </div>
       {temTeto && (
         <Campo id="limite" rotulo="Teto mensal (R$)" erro={erros.limite}>
-          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={limite} onChange={(e) => setLimite(soValor(e.target.value))} />}
+          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={limite} onChange={(e) => soValor(e.target.value) && setLimite(e.target.value)} />}
         </Campo>
       )}
       <div className="flex flex-wrap justify-end gap-3">
@@ -135,9 +140,8 @@ export default function Categorias() {
       recarregar()
     } catch (e) {
       const erro = e as ApiError
-      // Categoria com transações volta como 409 genérico (500 no backend antigo); os outros 4xx já explicam.
-      const vinculada = erro.status === 409 || erro.status >= 500
-      const motivo = vinculada ? 'Se houver transações nela, mude a categoria delas antes.' : erro.message
+      // Categoria com transações é um conflito, com um detalhe genérico; os outros erros já explicam.
+      const motivo = erro.status === 409 ? 'Se houver transações nela, mude a categoria delas antes.' : erro.message
       setFalha(`Não foi possível excluir "${categoria.nome}". ${motivo}`)
     }
   }
@@ -163,7 +167,8 @@ export default function Categorias() {
             <li key={c.id} className="panel grid content-between gap-3">
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 pt-2 font-semibold wrap-anywhere">{c.nome}</h2>
+                  <Icone nome={iconeDaCategoria(c.icone)} className="mt-2.5 size-5 text-accent" />
+                  <h2 className="min-w-0 flex-1 pt-2 font-semibold wrap-anywhere">{c.nome}</h2>
                   <div className="flex">
                     <button type="button" className="btn-icon" aria-label={`Editar ${c.nome}`} onClick={() => abrir(c)}>
                       <Icone nome="editar" />

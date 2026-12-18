@@ -1,6 +1,6 @@
 // Intenção (pedido do front novo): WCAG 2.2 AA, teclado e tela estreita.
 import { expect, test } from '@playwright/test'
-import { abrirPagina, entrar, semRolagemHorizontal, semViolacoes } from './apoio'
+import { abrirPagina, ADMIN, entrar, quebrarDesenho, semRolagemHorizontal, semViolacoes } from './apoio'
 
 for (const [nome, viewport] of [
   ['desktop', { width: 1280, height: 800 }],
@@ -40,7 +40,18 @@ for (const [nome, viewport] of [
     await page.keyboard.press('Escape')
 
     await abrirPagina(page, 'Perfil')
-    await page.getByLabel('Nome').waitFor()
+    await page.getByRole('main').getByText(ADMIN.email).waitFor()
+    await conferir()
+
+    await page.route('**/api/**', (rota) => rota.abort())
+    await abrirPagina(page, 'Início')
+    await page.getByRole('alert').waitFor()
+    await conferir()
+    await page.unroute('**/api/**')
+
+    await quebrarDesenho(page)
+    await page.reload()
+    await page.getByRole('heading', { name: 'Algo deu errado' }).waitFor()
     await conferir()
   })
 }
@@ -65,25 +76,78 @@ test('pelo teclado: pular ao conteúdo, abrir o diálogo, ficar nele e voltar co
   await page.keyboard.press('Enter')
   const dialogo = page.getByRole('dialog')
   await expect(dialogo).toBeVisible()
-  // O foco nunca chega à página atrás do diálogo.
+  // O foco fica no diálogo; no fim da volta o navegador pode levá-lo à própria barra (body).
   for (let i = 0; i < 14; i++) {
     await page.keyboard.press('Tab')
-    expect(await page.evaluate(() => document.querySelector('header nav')!.contains(document.activeElement))).toBe(false)
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('dialog[open]'))).toBe(true)
   }
   await page.keyboard.press('Escape')
   await expect(dialogo).toHaveCount(0)
   await expect(nova).toBeFocused()
 })
 
-test('no celular o menu abre, navega e fecha', async ({ page }) => {
+test('no celular, pelo teclado, o menu abre, navega e devolve o foco', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await entrar(page)
   const menu = page.getByRole('button', { name: 'Menu' })
   const navegacao = page.getByRole('navigation', { name: 'Principal' })
   await expect(navegacao).toBeHidden()
-  await menu.click()
+  await menu.press('Enter')
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
-  await navegacao.getByRole('link', { name: 'Categorias' }).click()
+  await navegacao.getByRole('link', { name: 'Categorias' }).press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Categorias' })).toBeVisible()
   await expect(navegacao).toBeHidden()
+  await expect(page.getByRole('main')).toBeFocused()
+
+  await menu.press('Enter')
+  await navegacao.getByRole('link', { name: 'Categorias' }).press('Enter')
+  await expect(navegacao).toBeHidden()
+  await expect(menu).toBeFocused()
+})
+
+test('entrar, sair e voltar do diálogo aberto pelo painel deixam o foco na tela', async ({ page }) => {
+  await entrar(page)
+  await expect(page.getByRole('main')).toBeFocused()
+  await page.getByRole('link', { name: 'Nova transação' }).press('Enter')
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('main')).toBeFocused()
+  await page.getByRole('button', { name: 'Sair' }).press('Enter')
+  await expect(page).toHaveURL('/login')
+  await expect(page.getByRole('main')).toBeFocused()
+})
+
+// Os maiores textos que os campos aceitam, sem espaço para quebrar.
+test('nomes longos quebram linha em vez de rolar a tela de lado', async ({ page }) => {
+  const nomeLongo = 'Manutenção'.repeat(6)
+  const categoria = await page.request.post('/api/categorias', {
+    data: { nome: nomeLongo, descricao: 'Limite do campo', tipo: 'DESPESA', icone: 'tag', limiteMensal: 100 },
+  })
+  const { id: categoriaId } = (await categoria.json()) as { id: number }
+  const login = await page.request.post('/api/auth/login', { data: { email: ADMIN.email, senha: ADMIN.senha } })
+  const { usuario } = (await login.json()) as { usuario: { id: number } }
+  const transacao = await page.request.post('/api/transacoes', {
+    data: { descricao: 'Condomínio'.repeat(15), valor: 9999999.99, data: '2099-12-31', tipo: 'DESPESA', usuarioId: usuario.id, categoriaId },
+  })
+  const { id: transacaoId } = (await transacao.json()) as { id: number }
+
+  try {
+    await entrar(page)
+    for (const largura of [320, 1280]) {
+      await page.setViewportSize({ width: largura, height: 800 })
+      await page.reload()
+      await page.getByRole('region', { name: 'Transações recentes' }).waitFor()
+      await semRolagemHorizontal(page)
+      await abrirPagina(page, 'Transações')
+      await page.getByRole('row').nth(1).waitFor()
+      await semRolagemHorizontal(page)
+      await abrirPagina(page, 'Categorias')
+      await page.getByRole('heading', { name: nomeLongo }).waitFor()
+      await semRolagemHorizontal(page)
+      await abrirPagina(page, 'Início')
+    }
+  } finally {
+    await page.request.delete(`/api/transacoes/${transacaoId}`)
+    await page.request.delete(`/api/categorias/${categoriaId}`)
+  }
 })
