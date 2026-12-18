@@ -940,6 +940,14 @@ body {
   font-weight: 500;
   box-shadow: var(--shadow-md);
   animation: slideDown 0.3s ease-out;
+  /* Fixo e acima do modal, que fica aberto quando a API recusa o envio. */
+  position: fixed;
+  top: 0.75rem;
+  left: 1rem;
+  right: 1rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  z-index: 60;
 }
 
 @keyframes slideDown {
