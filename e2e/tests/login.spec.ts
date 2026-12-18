@@ -1,7 +1,7 @@
 // Intenção (pedido do front novo): rotas protegidas, login sem botões de acesso rápido com senha,
 // formulário com mensagens acessíveis.
-import { expect, test } from '@playwright/test'
-import { ADMIN, entrar } from './apoio'
+import { expect, test, type APIRequestContext } from '@playwright/test'
+import { ADMIN, COMO_O_FRONT, entrar, novoUsuario } from './apoio'
 
 test('rota protegida pede login e volta para a página pedida; sair encerra', async ({ page }) => {
   await page.goto('/transacoes')
@@ -25,11 +25,23 @@ test('campos vazios ganham mensagem e o foco vai para o primeiro', async ({ page
   await expect(page.getByLabel('Senha', { exact: true })).toHaveAccessibleDescription('Informe sua senha.')
 })
 
-test('senha errada é anunciada e não há atalho com senha na tela', async ({ page }) => {
+// Cada rodada usa uma conta própria: o limite de tentativas é por e-mail e acumularia falhas no admin.
+async function contaSemSessao(request: APIRequestContext) {
+  const usuario = novoUsuario()
+  const resposta = await request.post('/api/auth/cadastro', {
+    headers: COMO_O_FRONT,
+    data: { nome: usuario.nome, email: usuario.email, senha: usuario.senha },
+  })
+  expect(resposta.status()).toBe(201)
+  return usuario
+}
+
+test('senha errada é anunciada e não há atalho com senha na tela', async ({ page, request }) => {
+  const conta = await contaSemSessao(request)
   await page.goto('/login')
   await expect(page.getByRole('button')).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Mostrar senha' })).toBeVisible()
-  await page.getByLabel('E-mail').fill(ADMIN.email)
+  await page.getByLabel('E-mail').fill(conta.email)
   await page.getByLabel('Senha', { exact: true }).fill('errada123')
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page.getByRole('alert')).toHaveText(/E-mail ou senha incorretos\./)
@@ -50,10 +62,11 @@ test('quem já entrou não vê o login de novo', async ({ page }) => {
   await expect(page).toHaveURL('/')
 })
 
-test('e-mail inexistente e senha errada mostram a mesma mensagem, sem pista de qual errou', async ({ page }) => {
+test('e-mail inexistente e senha errada mostram a mesma mensagem, sem pista de qual errou', async ({ page, request }) => {
+  const conta = await contaSemSessao(request)
   await page.goto('/login')
   const mensagens: string[] = []
-  for (const email of ['ninguem.sabe@example.org', ADMIN.email]) {
+  for (const email of [novoUsuario().email, conta.email]) {
     await page.getByLabel('E-mail').fill(email)
     await page.getByLabel('Senha', { exact: true }).fill('errada2026')
     await page.getByRole('button', { name: 'Entrar' }).click()
