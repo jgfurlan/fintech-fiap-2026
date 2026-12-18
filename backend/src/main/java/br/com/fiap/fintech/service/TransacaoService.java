@@ -37,58 +37,34 @@ public class TransacaoService {
     }
 
     @Transactional(readOnly = true)
-    public List<TransacaoDTO> listarTodas() {
-        return transacaoRepository.findAll().stream()
-                .map(TransacaoDTO::fromEntity)
-                .collect(Collectors.toList());
-    }
-
-    @Transactional(readOnly = true)
-    public List<TransacaoDTO> listarPorUsuario(Long usuarioId) {
-        if (!usuarioRepository.existsById(usuarioId)) {
-            throw new ResourceNotFoundException("Usuário não encontrado com ID: " + usuarioId);
-        }
+    public List<TransacaoDTO> listar(Long usuarioId) {
         return transacaoRepository.findByUsuarioIdOrderByDataDesc(usuarioId).stream()
                 .map(TransacaoDTO::fromEntity)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public TransacaoDTO buscarPorId(Long id) {
-        Transacao transacao = transacaoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Transação não encontrada com ID: " + id));
-        return TransacaoDTO.fromEntity(transacao);
+    public TransacaoDTO buscar(Long usuarioId, Long id) {
+        return TransacaoDTO.fromEntity(daUsuario(usuarioId, id));
     }
 
     @Transactional
-    public TransacaoDTO criar(TransacaoCreateDTO dto) {
-        Usuario usuario = usuarioRepository.findById(dto.usuarioId())
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + dto.usuarioId()));
-
-        Categoria categoria = categoriaRepository.findById(dto.categoriaId())
-                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com ID: " + dto.categoriaId()));
-
+    public TransacaoDTO criar(Long usuarioId, TransacaoCreateDTO dto) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        Categoria categoria = categoria(dto.categoriaId());
         exigirValorPositivo(dto.valor());
 
         Transacao transacao = new Transacao(dto.descricao(), dto.valor(),
                 dto.data() != null ? dto.data() : LocalDate.now(),
                 dto.tipo(), usuario, categoria, dto.observacao());
-
-        Transacao salva = transacaoRepository.save(transacao);
-        return TransacaoDTO.fromEntity(salva);
+        return TransacaoDTO.fromEntity(transacaoRepository.save(transacao));
     }
 
     @Transactional
-    public TransacaoDTO atualizar(Long id, TransacaoCreateDTO dto) {
-        Transacao transacao = transacaoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Transação não encontrada com ID: " + id));
-
-        Usuario usuario = usuarioRepository.findById(dto.usuarioId())
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + dto.usuarioId()));
-
-        Categoria categoria = categoriaRepository.findById(dto.categoriaId())
-                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com ID: " + dto.categoriaId()));
-
+    public TransacaoDTO atualizar(Long usuarioId, Long id, TransacaoCreateDTO dto) {
+        Transacao transacao = daUsuario(usuarioId, id);
+        Categoria categoria = categoria(dto.categoriaId());
         exigirValorPositivo(dto.valor());
 
         transacao.setDescricao(dto.descricao());
@@ -97,27 +73,19 @@ public class TransacaoService {
             transacao.setData(dto.data());
         }
         transacao.setTipo(dto.tipo());
-        transacao.setUsuario(usuario);
         transacao.setCategoria(categoria);
         transacao.setObservacao(dto.observacao());
-
-        Transacao atualizada = transacaoRepository.save(transacao);
-        return TransacaoDTO.fromEntity(atualizada);
+        return TransacaoDTO.fromEntity(transacaoRepository.save(transacao));
     }
 
     @Transactional
-    public void deletar(Long id) {
-        if (!transacaoRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Transação não encontrada com ID: " + id);
-        }
-        transacaoRepository.deleteById(id);
+    public void deletar(Long usuarioId, Long id) {
+        transacaoRepository.delete(daUsuario(usuarioId, id));
     }
 
     @Transactional(readOnly = true)
     public DashboardSummaryDTO obterResumo(Long usuarioId) {
-        List<Transacao> transacoes = (usuarioId != null)
-                ? transacaoRepository.findByUsuarioIdOrderByDataDesc(usuarioId)
-                : transacaoRepository.findAll();
+        List<Transacao> transacoes = transacaoRepository.findByUsuarioIdOrderByDataDesc(usuarioId);
 
         BigDecimal totalReceitas = Dinheiro.ZERO;
         BigDecimal totalDespesas = Dinheiro.ZERO;
@@ -141,6 +109,17 @@ public class TransacaoService {
 
         return new DashboardSummaryDTO(saldoAtual, totalReceitas, totalDespesas, transacoes.size(),
                 ultimas, despesasPorCategoria);
+    }
+
+    /** A transação de outro usuário responde igual a uma que não existe: o 404 não confirma o id. */
+    private Transacao daUsuario(Long usuarioId, Long id) {
+        return transacaoRepository.findByIdAndUsuarioId(id, usuarioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Transação não encontrada"));
+    }
+
+    private Categoria categoria(Long id) {
+        return categoriaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com ID: " + id));
     }
 
     private static void exigirValorPositivo(BigDecimal valor) {

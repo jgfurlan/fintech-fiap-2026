@@ -1,31 +1,33 @@
-// Intenção (pedido do front novo): tela de perfil com os dados de cadastro de quem entrou. Alterar
-// cadastro e senha fica para a entrega do login seguro, então a tela não grava nada.
+// Intenção (login seguro, Quadro 5): ver e alterar os dados do próprio cadastro; a tela só mostra
+// e grava os dados de quem entrou.
 import { expect, test } from '@playwright/test'
-import { abrirPagina, ALUNO, entrar } from './apoio'
+import { abrirPagina, cadastrar } from './apoio'
 
-test('mostra os dados de quem entrou, sem campos para gravar', async ({ page }) => {
-  await entrar(page, ALUNO)
+test('mostra e altera nome e e-mail de quem entrou', async ({ page }) => {
+  const usuario = await cadastrar(page)
   await abrirPagina(page, 'Perfil')
-  const conteudo = page.getByRole('main')
-  for (const [rotulo, valor] of [
-    ['Nome', ALUNO.nome],
-    ['E-mail', ALUNO.email],
-    ['CPF', '000.000.000-00'],
-    ['Telefone', '(11) 90000-0000'],
-  ] as const) {
-    await expect(conteudo.locator('dt', { hasText: rotulo }).locator('+ dd')).toHaveText(valor)
-  }
-  await expect(conteudo.getByRole('textbox')).toHaveCount(0)
-  await expect(conteudo.getByRole('button')).toHaveCount(0)
+  await expect(page.getByLabel('Nome')).toHaveValue(usuario.nome)
+  await expect(page.getByLabel('E-mail')).toHaveValue(usuario.email)
+
+  await page.getByLabel('Nome').fill('Marina de Souza Lima')
+  await page.getByRole('button', { name: 'Salvar dados' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Dados salvos.' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByLabel('Nome')).toHaveValue('Marina de Souza Lima')
+  await expect(page.locator('header').getByText('Marina de Souza Lima').first()).toBeVisible()
 })
 
-test('falha na leitura avisa, não mostra dados e dá para tentar de novo', async ({ page }) => {
-  await entrar(page, ALUNO)
-  await page.route('**/api/usuarios/*', (rota) => rota.abort())
+test('dado inválido fica sem gravar e ganha mensagem no campo', async ({ page }) => {
+  await cadastrar(page)
   await abrirPagina(page, 'Perfil')
-  await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
-  await expect(page.getByRole('main').locator('dl')).toHaveCount(0)
-  await page.unroute('**/api/usuarios/*')
-  await page.getByRole('button', { name: 'Tentar de novo' }).click()
-  await expect(page.getByRole('main')).toContainText(ALUNO.email)
+  await page.getByLabel('E-mail').fill('sem-arroba')
+  await page.getByRole('button', { name: 'Salvar dados' }).click()
+  await expect(page.getByLabel('E-mail')).toHaveAccessibleDescription('Informe um e-mail válido, como nome@exemplo.com.')
+})
+
+test('falha na leitura da sessão volta para o login', async ({ page }) => {
+  await page.route('**/api/me', (rota) => rota.abort())
+  await page.goto('/perfil')
+  await expect(page).toHaveURL('/login')
 })

@@ -17,10 +17,6 @@ public record TransacaoDTO(
 
         TipoTransacao tipo,
 
-        Long usuarioId,
-
-        String usuarioNome,
-
         Long categoriaId,
 
         String categoriaNome,
@@ -29,7 +25,6 @@ public record TransacaoDTO(
 
     public static TransacaoDTO fromEntity(Transacao t) {
         return new TransacaoDTO(t.getId(), t.getDescricao(), t.getValor(), t.getData(), t.getTipo(),
-                t.getUsuario().getId(), t.getUsuario().getNome(),
                 t.getCategoria().getId(), t.getCategoria().getNome(),
                 t.getObservacao());
     }

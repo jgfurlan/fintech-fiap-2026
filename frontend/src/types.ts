@@ -1,12 +1,10 @@
 export type TipoTransacao = 'RECEITA' | 'DESPESA'
 export type TipoCategoria = TipoTransacao | 'AMBOS'
 
+/** A API não devolve o id: quem está logado é sempre o usuário da sessão. */
 export interface Usuario {
-  id: number
   nome: string
   email: string
-  cpf: string
-  telefone: string | null
   dataCadastro: string
 }
 
@@ -27,7 +25,6 @@ export interface Transacao {
   valor: number
   data: string
   tipo: TipoTransacao
-  usuarioId: number
   categoriaId: number
   categoriaNome: string | null
   observacao: string | null

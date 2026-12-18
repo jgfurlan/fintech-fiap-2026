@@ -23,15 +23,16 @@ class TransacaoControllerTest extends ControllerTest {
     private Categoria categoria;
 
     @BeforeEach
-    void cadastrar() {
-        usuario = usuarios.save(Dados.usuario());
+    void cadastrar() throws Exception {
+        usuario = usuarios.save(Dados.usuario("transacoes@example.org"));
         categoria = categorias.save(Dados.categoria());
+        sessao = entrar(usuario);
     }
 
     private String corpo(String valor) {
         return """
                 {"descricao":"Consulta médica","valor":%s,"data":"2026-12-10","tipo":"DESPESA",
-                 "usuarioId":%d,"categoriaId":%d}""".formatted(valor, usuario.getId(), categoria.getId());
+                 "categoriaId":%d}""".formatted(valor, categoria.getId());
     }
 
     private Long despesa() {
@@ -40,7 +41,7 @@ class TransacaoControllerTest extends ControllerTest {
 
     @Test
     void createsWith201() throws Exception {
-        mvc.perform(json(post("/api/transacoes"), corpo("250.00")))
+        executar(json(post("/api/me/transacoes"), corpo("250.00")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.valor").value(250.00))
                 .andExpect(jsonPath("$.data").value("2026-12-10"))
@@ -51,16 +52,16 @@ class TransacaoControllerTest extends ControllerTest {
     void readsAndUpdatesWith200() throws Exception {
         Long id = despesa();
 
-        mvc.perform(get("/api/transacoes/{id}", id))
+        executar(get("/api/me/transacoes/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valor").value(86.90));
-        mvc.perform(get("/api/transacoes/usuario/{id}", usuario.getId()))
+        executar(get("/api/me/transacoes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
-        mvc.perform(get("/api/transacoes/dashboard/{id}", usuario.getId()))
+        executar(get("/api/me/resumo"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalDespesas").value(86.90));
-        mvc.perform(json(put("/api/transacoes/{id}", id), corpo("90.00")))
+        executar(json(put("/api/me/transacoes/{id}", id), corpo("90.00")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valor").value(90.00));
     }
@@ -69,50 +70,50 @@ class TransacaoControllerTest extends ControllerTest {
     void deletesWith204() throws Exception {
         Long id = despesa();
 
-        mvc.perform(delete("/api/transacoes/{id}", id)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/transacoes/{id}", id)).andExpect(status().isNotFound());
+        executar(mudanca(delete("/api/me/transacoes/{id}", id))).andExpect(status().isNoContent());
+        executar(get("/api/me/transacoes/{id}", id)).andExpect(status().isNotFound());
     }
 
     @Test
     void zeroValueIs400() throws Exception {
-        mvc.perform(json(post("/api/transacoes"), corpo("0")))
+        executar(json(post("/api/me/transacoes"), corpo("0")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.valor").value("O valor deve ser maior que zero"));
     }
 
     @Test
     void valueTooLargeForTheColumnIs400() throws Exception {
-        mvc.perform(json(post("/api/transacoes"), corpo("10000000000000.00")))
+        executar(json(post("/api/me/transacoes"), corpo("10000000000000.00")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.valor").value("O valor é grande demais"));
     }
 
     @Test
     void unreadableJsonIs400() throws Exception {
-        mvc.perform(json(post("/api/transacoes"), "{\"valor\":"))
+        executar(json(post("/api/me/transacoes"), "{\"valor\":"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            tipo       | "OUTRO"
-            data       | "10/12/2026"
-            valor      | "abc"
-            usuarioId  | "abc"
+            tipo        | "OUTRO"
+            data        | "10/12/2026"
+            valor       | "abc"
+            categoriaId | "abc"
             """)
     void unconvertibleValueNamesTheField(String campo, String valor) throws Exception {
-        mvc.perform(json(post("/api/transacoes"), "{\"%s\":%s}".formatted(campo, valor)))
+        executar(json(post("/api/me/transacoes"), "{\"%s\":%s}".formatted(campo, valor)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors." + campo).value("Valor inválido"));
     }
 
     @Test
-    void missingTransactionOrUserIs404() throws Exception {
-        mvc.perform(get("/api/transacoes/{id}", 999_999_999L)).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/transacoes/{id}", 999_999_999L)).andExpect(status().isNotFound());
-        mvc.perform(json(put("/api/transacoes/{id}", 999_999_999L), corpo("10.00")))
+    void missingTransactionOrCategoryIs404() throws Exception {
+        executar(get("/api/me/transacoes/{id}", 999_999_999L)).andExpect(status().isNotFound());
+        executar(mudanca(delete("/api/me/transacoes/{id}", 999_999_999L))).andExpect(status().isNotFound());
+        executar(json(put("/api/me/transacoes/{id}", 999_999_999L), corpo("10.00"))).andExpect(status().isNotFound());
+        executar(json(post("/api/me/transacoes"), corpo("10.00").replace(categoria.getId().toString(), "999999999")))
                 .andExpect(status().isNotFound());
-        mvc.perform(get("/api/transacoes/usuario/{id}", 999_999_999L)).andExpect(status().isNotFound());
     }
 }

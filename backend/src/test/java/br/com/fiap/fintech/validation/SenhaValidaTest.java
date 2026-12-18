@@ -1,0 +1,31 @@
+package br.com.fiap.fintech.validation;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Pedido: regra de senha da Fase 2, 6+ caracteres com letras e números, em Bean Validation. */
+class SenhaValidaTest {
+
+    private final SenhaValidaValidator validador = new SenhaValidaValidator();
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc12", "abcdefgh", "12345678", "      ", "a1"})
+    void refusesShortOrMissingLettersOrDigits(String senha) {
+        assertThat(validador.isValid(senha, null)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc123", "senha2026", "Ação2026", "a1b2c3d4e5f6"})
+    void acceptsSixOrMoreWithLettersAndDigits(String senha) {
+        assertThat(validador.isValid(senha, null)).isTrue();
+    }
+
+    @Test
+    void refusesAboveTheCap() {
+        assertThat(validador.isValid("a1".repeat(65), null)).isFalse();
+        assertThat(validador.isValid("a1".repeat(64), null)).isTrue();
+    }
+}

@@ -18,7 +18,7 @@ services:
     # contêiner quando ele é interrompido; o marcador do schema diz se terminou.
     healthcheck:
       # O marcador só existe depois que schema.sh criou o schema.
-      test: ["CMD-SHELL", "healthcheck.sh FREEPDB1 sem-marcas-de-boot && test -f /opt/oracle/oradata/.fintech-schema"]
+      test: ["CMD-SHELL", "healthcheck.sh FREEPDB1 sem-marcas-de-boot && test -f /opt/oracle/oradata/.fintech-schema-v2"]
       interval: 10s
       timeout: 5s
       retries: 60

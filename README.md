@@ -2,7 +2,7 @@
 
 Aplicação de gestão financeira pessoal: API REST em Spring Boot (Java 21) e SPA em React 19 com TypeScript, Vite, React Router e Tailwind CSS 4.
 
-> Rode só na sua máquina. O login ainda é simulado e a API não controla quem lê os dados de quem; isso está no plano de migração ([SESSIONS.md](SESSIONS.md)).
+> Rode só na sua máquina. O login e o isolamento por usuário estão descritos em [Segurança](#segurança); o que ficou de fora também.
 
 ## Estrutura
 
@@ -122,13 +122,39 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
 - O Hibernate só confere o schema (`ddl-auto=validate`); ele não cria nem altera nada.
 - As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1 uma vez, rode o script de dados se quiser, e defina as três variáveis.
-- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`.
+- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. Um banco criado antes do login seguro precisa do [V2](backend/db/V2__cadastro_sem_cpf.sql) (CPF opcional); no Docker local, `docker compose down -v` e subir de novo já aplica.
 
 ## API
 
-Com o backend no ar, a API responde em `http://localhost:8080/api` (`auth`, `usuarios`, `categorias`, `transacoes`). Só a origem `http://localhost:5173` pode chamá-la pelo navegador. Os erros seguem o formato ProblemDetail ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)); na validação, o campo `errors` traz a mensagem de cada campo.
+Com o backend no ar, a API responde em `http://localhost:8080/api`. Só a origem `http://localhost:5173` (ou a de `FINTECH_ORIGEM_DO_FRONT`) pode chamá-la pelo navegador. Os erros seguem o formato ProblemDetail ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)); na validação, o campo `errors` traz a mensagem de cada campo.
+
+| Rota | Login | O que faz |
+|---|---|---|
+| `POST /api/auth/cadastro` | não | cria a conta (nome, e-mail, senha e confirmação) |
+| `POST /api/auth/login` | não | abre a sessão |
+| `POST /api/auth/logout` | sim | encerra a sessão |
+| `POST /api/auth/senha/relembrar` | não | pede o link de nova senha (sempre `202`) |
+| `POST /api/auth/senha/redefinir` | não | troca a senha com o token do link |
+| `GET`/`PUT /api/me` | sim | ver e alterar nome e e-mail |
+| `PUT /api/me/senha` | sim | alterar a senha (atual, nova e confirmação) |
+| `/api/me/transacoes`, `/api/me/resumo` | sim | transações e resumo de quem está logado |
+| `/api/categorias` | sim | catálogo de categorias, compartilhado |
+
+Nenhuma rota recebe o id do usuário: os dados vêm sempre da sessão. A listagem de usuários não existe mais.
 
 Se o backend estiver fora do ar, o frontend mostra o erro na tela.
+
+## Segurança
+
+Segue o OWASP ASVS 5.0 nível 1 (autenticação e sessão) e o art. 46 da LGPD, só com o que o curso permite: sem Spring Security.
+
+- **Senha:** PBKDF2WithHmacSHA256 do JDK, 600.000 iterações e sal aleatório de 16 bytes, guardado como `v1$pbkdf2-sha256$600000$sal$hash`. A regra é de 6 a 128 caracteres, com letras e números.
+- **Login:** a mensagem é a mesma para e-mail inexistente e senha errada, e o tempo de resposta também. Depois de 5 falhas em 15 minutos o login do e-mail responde `429` com `Retry-After`. O limite fica em memória e zera quando o backend reinicia.
+- **Sessão:** cookie `FINTECH_SESSAO`, `HttpOnly`, `SameSite=Lax`, e `Secure` quando a origem do front não é localhost. O id muda no login, a sessão expira após 30 minutos parada ou 8 horas no total, e o logout a invalida. Trocar a senha encerra as outras sessões da pessoa. O front não guarda token em lugar nenhum.
+- **Acesso:** um interceptor protege `/api/**`, menos cadastro, login e relembrar/redefinir senha. Pedir o dado de outra pessoa responde `404`.
+- **CSRF:** `POST`, `PUT`, `PATCH` e `DELETE` só passam com `Content-Type: application/json` e `Origin` igual à origem do front.
+- **Relembrar senha:** não há serviço de e-mail. O backend grava o link no log (`.../redefinir-senha?token=...`), com o e-mail mascarado. O token é de uso único, vale 30 minutos e fica só em memória, por hash; um pedido novo anula o anterior. Em desenvolvimento, copie o link do terminal do backend.
+- **Fora do escopo:** as categorias são um catálogo compartilhado, sem dono: qualquer pessoa logada pode editá-las. Limite de tentativas e tokens em memória não servem para mais de uma instância do backend.
 
 ## Verificações (as mesmas do CI)
 

@@ -64,7 +64,7 @@ function Distribuicao({ gastos, total }: { gastos: [string, number][]; total: nu
 
 export default function Painel() {
   const usuario = useUsuario()
-  const carregar = useCallback(() => api.resumo(usuario.id), [usuario.id])
+  const carregar = useCallback(() => api.resumo(), [])
   const { dados, erro, recarregar } = useDados(carregar)
   const gastos = dados && Object.entries(dados.despesasPorCategoria).sort((a, b) => b[1] - a[1])
 

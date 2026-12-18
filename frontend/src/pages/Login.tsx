@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useSessao } from '../auth/context'
-import { Falha } from '../components/Aviso'
+import { Carregando, Falha } from '../components/Aviso'
 import Campo from '../components/Campo'
 import Icone, { type NomeIcone } from '../components/Icone'
 import Marca from '../components/Marca'
@@ -29,7 +29,7 @@ function Paisagem() {
 
 export default function Login() {
   useTitulo('Entrar')
-  const { usuario, entrar } = useSessao()
+  const { usuario, carregando, entrar } = useSessao()
   const { state } = useLocation() as { state: { de?: string } | null }
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -43,6 +43,7 @@ export default function Login() {
     () => entrar(email, senha),
   )
 
+  if (carregando) return <Carregando texto="Carregando..." />
   if (usuario) return <Navigate to={state?.de ?? '/'} replace />
 
   return (
@@ -98,6 +99,14 @@ export default function Login() {
               {enviando ? 'Entrando...' : 'Entrar'}
             </button>
           </form>
+          <p className="flex flex-wrap justify-between gap-2 text-sm">
+            <Link to="/esqueci-senha" className="link">
+              Esqueci minha senha
+            </Link>
+            <Link to="/cadastro" className="link">
+              Criar conta
+            </Link>
+          </p>
         </div>
       </div>
     </main>

@@ -43,7 +43,7 @@ test('login com a API fora não entra', async ({ page }) => {
 
 test('resposta fora do formato vira erro na tela, sem carregar para sempre', async ({ page }) => {
   await entrar(page)
-  await page.route('**/api/transacoes/usuario/*', (rota) => rota.fulfill({ json: null }))
+  await page.route('**/api/me/transacoes', (rota) => rota.fulfill({ json: null }))
   await abrirPagina(page, 'Transações')
   await expect(page.getByRole('alert')).toContainText('resposta inválida')
   await expect(page.getByText('Carregando transações...')).toHaveCount(0)

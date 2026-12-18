@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/** Sem usuarioId: o dono da transação é sempre o usuário da sessão. */
 public record TransacaoCreateDTO(
         @NotBlank(message = "A descrição da transação é obrigatória")
         @Size(min = 2, max = 150, message = "A descrição deve ter entre 2 e 150 caracteres")
@@ -24,9 +25,6 @@ public record TransacaoCreateDTO(
 
         @NotNull(message = "O tipo da transação é obrigatório (RECEITA, DESPESA)")
         TipoTransacao tipo,
-
-        @NotNull(message = "O ID do usuário é obrigatório")
-        Long usuarioId,
 
         @NotNull(message = "O ID da categoria é obrigatório")
         Long categoriaId,

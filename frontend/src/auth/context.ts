@@ -3,8 +3,12 @@ import type { Usuario } from '../types'
 
 export interface Sessao {
   usuario: Usuario | null
+  /** Verdadeiro enquanto o /api/me da abertura da página não respondeu. */
+  carregando: boolean
   entrar: (email: string, senha: string) => Promise<void>
-  sair: () => void
+  sair: () => Promise<void>
+  /** Para o cadastro e o perfil, que já têm o usuário da resposta do servidor. */
+  definirUsuario: (usuario: Usuario) => void
 }
 
 export const SessaoContext = createContext<Sessao | null>(null)

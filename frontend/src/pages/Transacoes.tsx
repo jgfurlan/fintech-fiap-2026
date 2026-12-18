@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useUsuario } from '../auth/context'
 import { Carregando, Confirmacao, Falha } from '../components/Aviso'
 import Cabecalho from '../components/Cabecalho'
 import Campo from '../components/Campo'
@@ -35,7 +34,6 @@ interface PropsFormulario {
 }
 
 function Formulario({ transacao, categorias, aoSalvar, aoCancelar }: PropsFormulario) {
-  const usuario = useUsuario()
   const [tipo, setTipo] = useState<TipoTransacao>(transacao?.tipo ?? 'DESPESA')
   const [descricao, setDescricao] = useState(transacao?.descricao ?? '')
   const [valor, setValor] = useState(transacao ? escreverValor(transacao.valor) : '')
@@ -57,7 +55,6 @@ function Formulario({ transacao, categorias, aoSalvar, aoCancelar }: PropsFormul
         valor: lerValor(valor)!,
         data,
         tipo,
-        usuarioId: usuario.id,
         categoriaId: Number(categoriaId),
         observacao: observacao.trim(),
       }),
@@ -128,8 +125,7 @@ function Formulario({ transacao, categorias, aoSalvar, aoCancelar }: PropsFormul
 }
 
 export default function Transacoes() {
-  const usuario = useUsuario()
-  const carregar = useCallback(() => Promise.all([api.transacoes(usuario.id), api.categorias()]), [usuario.id])
+  const carregar = useCallback(() => Promise.all([api.transacoes(), api.categorias()]), [])
   const { dados, erro, recarregar } = useDados(carregar)
 
   const local = useLocation()

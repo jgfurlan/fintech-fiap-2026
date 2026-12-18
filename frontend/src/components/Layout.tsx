@@ -76,7 +76,7 @@ export default function Layout() {
               {usuario.nome.slice(0, 1).toUpperCase()}
             </span>
             <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">{usuario.nome}</span>
-            <button type="button" className="btn-icon" onClick={sair} aria-label="Sair">
+            <button type="button" className="btn-icon" onClick={() => void sair()} aria-label="Sair">
               <Icone nome="sair" />
             </button>
           </div>
