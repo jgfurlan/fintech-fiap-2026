@@ -23,8 +23,25 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Set Oracle credentials for this run
+        run: |
+          password="Fin$(openssl rand -hex 12)"
+          echo "::add-mask::$password"
+          {
+            echo "ORACLE_URL=jdbc:oracle:thin:@//localhost:1521/FREEPDB1"
+            echo "ORACLE_USER=fintech"
+            echo "ORACLE_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+
+      - name: Start Oracle Database Free
+        run: docker compose up -d --wait --wait-timeout 600
+
       - name: Build and test
         run: ./mvnw -B verify
+
+      - name: Show Oracle log
+        if: failure()
+        run: docker compose logs --tail 200 oracle
 
   frontend:
     name: Frontend — lint & build

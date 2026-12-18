@@ -1,0 +1,101 @@
+package br.com.fiap.fintech.controller;
+
+import br.com.fiap.fintech.Dados;
+import br.com.fiap.fintech.domain.model.Categoria;
+import br.com.fiap.fintech.domain.model.Usuario;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class TransacaoControllerTest extends ControllerTest {
+
+    private Usuario usuario;
+    private Categoria categoria;
+
+    @BeforeEach
+    void cadastrar() {
+        usuario = usuarios.save(Dados.usuario());
+        categoria = categorias.save(Dados.categoria());
+    }
+
+    private String corpo(String valor) {
+        return """
+                {"descricao":"Consulta médica","valor":%s,"data":"2026-12-10","tipo":"DESPESA",
+                 "usuarioId":%d,"categoriaId":%d}""".formatted(valor, usuario.getId(), categoria.getId());
+    }
+
+    private Long despesa() {
+        return transacoes.save(Dados.despesa(usuario, categoria, "86.90", LocalDate.of(2026, 12, 1))).getId();
+    }
+
+    @Test
+    void createsWith201() throws Exception {
+        mvc.perform(json(post("/api/transacoes"), corpo("250.00")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.valor").value(250.00))
+                .andExpect(jsonPath("$.data").value("2026-12-10"))
+                .andExpect(jsonPath("$.categoriaNome").value("Saúde"));
+    }
+
+    @Test
+    void readsAndUpdatesWith200() throws Exception {
+        Long id = despesa();
+
+        mvc.perform(get("/api/transacoes/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valor").value(86.90));
+        mvc.perform(get("/api/transacoes/usuario/{id}", usuario.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/transacoes/dashboard/{id}", usuario.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalDespesas").value(86.90));
+        mvc.perform(json(put("/api/transacoes/{id}", id), corpo("90.00")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valor").value(90.00));
+    }
+
+    @Test
+    void deletesWith204() throws Exception {
+        Long id = despesa();
+
+        mvc.perform(delete("/api/transacoes/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/transacoes/{id}", id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void zeroValueIs400() throws Exception {
+        mvc.perform(json(post("/api/transacoes"), corpo("0")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.valor").value("O valor deve ser maior que zero"));
+    }
+
+    @Test
+    void valueTooLargeForTheColumnIs400() throws Exception {
+        mvc.perform(json(post("/api/transacoes"), corpo("10000000000000.00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.valor").value("O valor é grande demais"));
+    }
+
+    @Test
+    void unreadableJsonIs400() throws Exception {
+        mvc.perform(json(post("/api/transacoes"), "{\"valor\":")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void missingTransactionOrUserIs404() throws Exception {
+        mvc.perform(get("/api/transacoes/{id}", 999_999_999L)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/transacoes/{id}", 999_999_999L)).andExpect(status().isNotFound());
+        mvc.perform(json(put("/api/transacoes/{id}", 999_999_999L), corpo("10.00")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/transacoes/usuario/{id}", 999_999_999L)).andExpect(status().isNotFound());
+    }
+}

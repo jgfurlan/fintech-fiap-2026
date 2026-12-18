@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, ArrowLeftRight, Tags, Users, ExternalLink } from 'lucide-react';
+import { LayoutDashboard, ArrowLeftRight, Tags, Users } from 'lucide-react';
 
 export default function Sidebar() {
   const navItems = [
@@ -31,18 +31,6 @@ export default function Sidebar() {
       </div>
 
       <div className="sidebar-footer">
-        <div className="api-link-box">
-          <span className="api-link-title">Documentação da API</span>
-          <a
-            href="http://localhost:8080/swagger-ui.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="swagger-btn"
-          >
-            <span>Swagger UI</span>
-            <ExternalLink size={14} />
-          </a>
-        </div>
         <div className="author-box">
           <p className="author-name">João Gabriel Furlan</p>
           <p className="author-group">Grupo 46 • FIAP 1TDSOA</p>
