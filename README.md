@@ -1,6 +1,6 @@
 # Fintech FIAP 2026
 
-Aplicação de gestão financeira pessoal: API REST em Spring Boot (Java 21) e SPA em React 19 com Vite e React Router.
+Aplicação de gestão financeira pessoal: API REST em Spring Boot (Java 21) e SPA em React 19 com TypeScript, Vite, React Router e Tailwind CSS 4.
 
 > Rode só na sua máquina. O login ainda é simulado e a API não controla quem lê os dados de quem; isso está no plano de migração ([SESSIONS.md](SESSIONS.md)).
 
@@ -8,7 +8,8 @@ Aplicação de gestão financeira pessoal: API REST em Spring Boot (Java 21) e S
 
 ```
 backend/    API REST (Spring Boot 3.5, Maven Wrapper, Oracle)
-frontend/   SPA (React 19, Vite, React Router)
+frontend/   SPA (React 19, TypeScript, Vite, React Router, Tailwind CSS 4)
+e2e/        Testes de ponta a ponta (Playwright), fora da entrega
 assets/     Referências visuais (mock de destino do front)
 ```
 
@@ -62,7 +63,7 @@ npm ci
 npm run dev
 ```
 
-Abra <http://localhost:5173>.
+Abra <http://localhost:5173>. O Vite repassa `/api` para o backend em `localhost:8080`.
 
 ## Como rodar no Windows (CMD)
 
@@ -116,8 +117,6 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 | Administrador (com transações de exemplo) | `admin@fintech.com` | `admin123` |
 | Aluno | `aluno@example.com` | `fiap2026` |
 
-A tela de login tem botões de acesso rápido para os dois.
-
 ## Banco de dados
 
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
@@ -129,7 +128,7 @@ A tela de login tem botões de acesso rápido para os dois.
 
 Com o backend no ar, a API responde em `http://localhost:8080/api` (`auth`, `usuarios`, `categorias`, `transacoes`). Só a origem `http://localhost:5173` pode chamá-la pelo navegador. Os erros seguem o formato ProblemDetail ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)); na validação, o campo `errors` traz a mensagem de cada campo.
 
-Se o backend estiver fora do ar, o frontend continua funcionando com dados de exemplo guardados no navegador.
+Se o backend estiver fora do ar, o frontend mostra o erro na tela.
 
 ## Verificações (as mesmas do CI)
 
@@ -141,7 +140,7 @@ No macOS, na raiz do repositório (os parênteses mantêm o terminal na raiz):
 export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 export PATH="$(brew --prefix node@24)/bin:$PATH"
 (cd backend && docker compose up -d --wait && set -a && source .env && set +a && ./mvnw -B verify)
-(cd frontend && npm ci && npm run lint && npm run build)
+(cd frontend && npm ci && npm run typecheck && npm run lint && npm run build)
 ```
 
 No Windows (CMD), rode em `backend`, num CMD com o `.env` já carregado:
@@ -153,8 +152,10 @@ mvnw.cmd -B verify
 E em `frontend`:
 
 ```bat
-npm ci && npm run lint && npm run build
+npm ci && npm run typecheck && npm run lint && npm run build
 ```
+
+Os testes de ponta a ponta rodam só localmente; veja [e2e/README.md](e2e/README.md).
 
 ## Versão anterior
 

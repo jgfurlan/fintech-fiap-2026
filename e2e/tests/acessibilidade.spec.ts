@@ -1,0 +1,170 @@
+// Intenção (pedido do front novo): WCAG 2.2 AA, teclado e tela estreita.
+import { expect, test } from '@playwright/test'
+import { abrirPagina, ADMIN, entrar, quebrarDesenho, semRolagemHorizontal, semViolacoes, tabularAte } from './apoio'
+
+for (const [nome, viewport] of [
+  ['desktop', { width: 1280, height: 800 }],
+  ['celular de 320 px', { width: 320, height: 640 }],
+] as const) {
+  test(`todas as telas passam no axe e não rolam de lado (${nome})`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize(viewport)
+    async function conferir() {
+      await semViolacoes(page)
+      await semRolagemHorizontal(page)
+    }
+
+    await page.goto('/login')
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await conferir()
+    await page.goto('/nao-existe')
+    await conferir()
+
+    await entrar(page)
+    await page.getByRole('region', { name: 'Transações recentes' }).waitFor()
+    await conferir()
+
+    await abrirPagina(page, 'Transações')
+    await page.getByRole('row').nth(1).waitFor()
+    await conferir()
+    await page.getByRole('button', { name: 'Nova transação' }).click()
+    await page.getByRole('button', { name: 'Criar transação' }).click()
+    await conferir()
+    await page.keyboard.press('Escape')
+
+    await abrirPagina(page, 'Categorias')
+    await page.getByRole('heading', { name: 'Transporte' }).waitFor()
+    await conferir()
+    await page.getByRole('button', { name: 'Nova categoria' }).click()
+    await conferir()
+    await page.keyboard.press('Escape')
+
+    await abrirPagina(page, 'Perfil')
+    await page.getByRole('main').getByText(ADMIN.email).waitFor()
+    await conferir()
+
+    await page.route('**/api/**', (rota) => rota.abort())
+    await abrirPagina(page, 'Início')
+    await page.getByRole('alert').waitFor()
+    await conferir()
+    await page.unroute('**/api/**')
+
+    await quebrarDesenho(page)
+    await page.reload()
+    await page.getByRole('heading', { name: 'Algo deu errado' }).waitFor()
+    await expect(page.getByRole('main')).toHaveCount(1)
+    await conferir()
+  })
+}
+
+test('pelo teclado: pular ao conteúdo, abrir o diálogo, ficar nele e voltar com Esc', async ({ page }) => {
+  await entrar(page)
+  await abrirPagina(page, 'Transações')
+  await expect(page.getByRole('main')).toBeFocused()
+
+  await page.reload()
+  await page.getByRole('row').nth(1).waitFor()
+  await page.keyboard.press('Tab')
+  const pular = page.getByRole('link', { name: 'Pular para o conteúdo' })
+  await expect(pular).toBeFocused()
+  await expect(pular).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  const nova = page.getByRole('button', { name: 'Nova transação' })
+  await expect(nova).toBeFocused()
+  await expect(nova).toHaveCSS('outline-style', 'solid')
+
+  await page.keyboard.press('Enter')
+  const dialogo = page.getByRole('dialog')
+  await expect(dialogo).toBeVisible()
+  // O foco fica no diálogo; no fim da volta o navegador pode levá-lo à própria barra (body).
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('dialog[open]'))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(dialogo).toHaveCount(0)
+  await expect(nova).toBeFocused()
+})
+
+test('no celular, pelo teclado, o menu abre, navega e devolve o foco', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await entrar(page)
+  const menu = page.getByRole('button', { name: 'Menu' })
+  const navegacao = page.getByRole('navigation', { name: 'Principal' })
+  const categorias = navegacao.getByRole('link', { name: 'Categorias' })
+  await expect(navegacao).toBeHidden()
+  await tabularAte(page, menu, 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  await tabularAte(page, categorias)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Categorias' })).toBeVisible()
+  await expect(navegacao).toBeHidden()
+  await expect(page.getByRole('main')).toBeFocused()
+
+  await tabularAte(page, menu, 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await tabularAte(page, categorias)
+  await page.keyboard.press('Enter')
+  await expect(navegacao).toBeHidden()
+  await expect(menu).toBeFocused()
+})
+
+test('entrar, sair e voltar do diálogo aberto pelo painel deixam o foco na tela', async ({ page }) => {
+  await entrar(page)
+  await expect(page.getByRole('main')).toBeFocused()
+  await tabularAte(page, page.getByRole('link', { name: 'Nova transação' }))
+  await page.keyboard.press('Enter')
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('main')).toBeFocused()
+  await tabularAte(page, page.getByRole('button', { name: 'Sair' }), 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL('/login')
+  await expect(page.getByRole('main')).toBeFocused()
+})
+
+test('voltar pelo histórico à 404 leva o foco para ela', async ({ page }) => {
+  await page.goto('/nao-existe')
+  await page.getByRole('link', { name: 'Voltar ao início' }).click()
+  await expect(page).toHaveURL('/login')
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
+  await expect(page.getByRole('main')).toBeFocused()
+})
+
+// Os maiores textos que os campos aceitam, sem espaço para quebrar.
+test('nomes longos quebram linha em vez de rolar a tela de lado', async ({ page }) => {
+  const nomeLongo = 'Manutenção'.repeat(6)
+  const categoria = await page.request.post('/api/categorias', {
+    data: { nome: nomeLongo, descricao: 'Limite do campo', tipo: 'DESPESA', icone: 'tag', limiteMensal: 100 },
+  })
+  const { id: categoriaId } = (await categoria.json()) as { id: number }
+  const login = await page.request.post('/api/auth/login', { data: { email: ADMIN.email, senha: ADMIN.senha } })
+  const { usuario } = (await login.json()) as { usuario: { id: number } }
+  const transacao = await page.request.post('/api/transacoes', {
+    data: { descricao: 'Condomínio'.repeat(15), valor: 9999999.99, data: '2099-12-31', tipo: 'DESPESA', usuarioId: usuario.id, categoriaId },
+  })
+  const { id: transacaoId } = (await transacao.json()) as { id: number }
+
+  try {
+    await entrar(page)
+    for (const largura of [320, 1280]) {
+      await page.setViewportSize({ width: largura, height: 800 })
+      await page.reload()
+      await page.getByRole('region', { name: 'Transações recentes' }).waitFor()
+      await semRolagemHorizontal(page)
+      await abrirPagina(page, 'Transações')
+      await page.getByRole('row').nth(1).waitFor()
+      await semRolagemHorizontal(page)
+      await abrirPagina(page, 'Categorias')
+      await page.getByRole('heading', { name: nomeLongo }).waitFor()
+      await semRolagemHorizontal(page)
+      await abrirPagina(page, 'Início')
+    }
+  } finally {
+    await page.request.delete(`/api/transacoes/${transacaoId}`)
+    await page.request.delete(`/api/categorias/${categoriaId}`)
+  }
+})

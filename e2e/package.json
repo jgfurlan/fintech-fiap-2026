@@ -1,0 +1,19 @@
+{
+  "name": "furlan-e2e",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --max-old-space-size=2048 node_modules/@playwright/test/cli.js test",
+    "typecheck": "tsc --noEmit",
+    "browsers": "playwright install chromium firefox"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.3"
+  }
+}
