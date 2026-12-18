@@ -123,7 +123,7 @@ A tela de login tem botões de acesso rápido para os dois.
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
 - O Hibernate só confere o schema (`ddl-auto=validate`); ele não cria nem altera nada.
 - As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1 uma vez, rode o script de dados se quiser, e defina as três variáveis.
-- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`.
+- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`.
 
 ## API
 

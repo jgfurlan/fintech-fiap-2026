@@ -17,4 +17,7 @@ CREATE SPFILE FROM PFILE='/tmp/initFREE.ora';
 EXIT
 SQL
 fi
+# SYS e SYSTEM ganham uma senha própria, que ninguém lê: a da aplicação não pode ter
+# privilégio de administrador. A imagem só usa a variável na primeira subida e não a imprime.
+export ORACLE_PASSWORD="Adm$(tr -dc A-Za-z0-9 </dev/urandom | head -c 24)"
 exec container-entrypoint.sh

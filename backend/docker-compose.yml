@@ -8,8 +8,6 @@ services:
     ports:
       - "127.0.0.1:1521:1521"
     environment:
-      # SYS e SYSTEM usam a mesma senha: a aleatória da imagem é impressa no log.
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD}
       APP_USER: ${ORACLE_USER:?defina ORACLE_USER}
       APP_USER_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD}
     volumes:

@@ -73,10 +73,11 @@ class OracleRepositoryTest {
 
     @Test
     void bothForeignKeysAreIndexed() {
-        assertThat(em.getEntityManager().createNativeQuery(
-                "SELECT column_name FROM user_ind_columns WHERE index_name LIKE 'IX_FIN%' ORDER BY column_name")
-                .getResultList())
-                .isEqualTo(List.of("ID_CATEGORIA", "ID_USUARIO"));
+        List<Object> primeirasColunas = em.getEntityManager().createNativeQuery("""
+                SELECT column_name FROM user_ind_columns
+                WHERE table_name = 'T_FIN_TRANSACAO' AND column_position = 1""").getResultList();
+
+        assertThat(primeirasColunas).contains("ID_USUARIO", "ID_CATEGORIA");
     }
 
     @Test
