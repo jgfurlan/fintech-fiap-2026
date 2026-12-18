@@ -135,8 +135,9 @@ export default function Categorias() {
       recarregar()
     } catch (e) {
       const erro = e as ApiError
-      // A API responde 500 quando a categoria ainda tem transações; um 4xx já traz a explicação.
-      const motivo = erro.status >= 500 ? 'Se houver transações nela, mude a categoria delas antes.' : erro.message
+      // Categoria com transações volta como 409 genérico (500 no backend antigo); os outros 4xx já explicam.
+      const vinculada = erro.status === 409 || erro.status >= 500
+      const motivo = vinculada ? 'Se houver transações nela, mude a categoria delas antes.' : erro.message
       setFalha(`Não foi possível excluir "${categoria.nome}". ${motivo}`)
     }
   }

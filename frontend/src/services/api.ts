@@ -19,11 +19,13 @@ export class ApiError extends Error {
 
 const SEM_SERVIDOR = 'Não foi possível falar com o servidor. Confira se ele está no ar e tente de novo.'
 
-// Aceita o erro atual da API (message, details) e o ProblemDetail da RFC 9457 (detail).
+// Lê o ProblemDetail da RFC 9457 (detail e, na validação, errors por campo) e também o formato
+// com message e details, para o front funcionar com as duas versões do backend.
 function mensagemDoCorpo(corpo: unknown): string | undefined {
   if (typeof corpo !== 'object' || corpo === null) return undefined
-  const { details, detail, message } = corpo as Record<string, unknown>
-  if (Array.isArray(details) && details.length > 0) return details.join(' ')
+  const { errors, details, detail, message } = corpo as Record<string, unknown>
+  const porCampo = typeof errors === 'object' && errors !== null ? Object.values(errors) : details
+  if (Array.isArray(porCampo) && porCampo.length > 0) return porCampo.join(' ')
   if (typeof detail === 'string') return detail
   return typeof message === 'string' ? message : undefined
 }
