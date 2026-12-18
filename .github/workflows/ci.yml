@@ -45,8 +45,8 @@ jobs:
           sudo apt-get install -y -q qemu-system-x86 qemu-utils
           sudo chmod 666 /dev/kvm
           cd "$RUNNER_TEMP"
-          curl -fsSLO "https://github.com/abiosoft/colima/releases/download/$COLIMA_VERSION/colima-Linux-x86_64"
-          curl -fsSLO "https://github.com/lima-vm/lima/releases/download/v$LIMA_VERSION/lima-$LIMA_VERSION-Linux-x86_64.tar.gz"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 10 "https://github.com/abiosoft/colima/releases/download/$COLIMA_VERSION/colima-Linux-x86_64"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 10 "https://github.com/lima-vm/lima/releases/download/v$LIMA_VERSION/lima-$LIMA_VERSION-Linux-x86_64.tar.gz"
           sha256sum -c - <<EOF
           $COLIMA_SHA256  colima-Linux-x86_64
           $LIMA_SHA256  lima-$LIMA_VERSION-Linux-x86_64.tar.gz
