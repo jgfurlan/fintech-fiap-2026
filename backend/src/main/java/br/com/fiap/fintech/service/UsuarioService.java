@@ -8,7 +8,6 @@ import br.com.fiap.fintech.dto.UsuarioDTO;
 import br.com.fiap.fintech.exception.BusinessException;
 import br.com.fiap.fintech.exception.ResourceNotFoundException;
 import br.com.fiap.fintech.repository.UsuarioRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,10 +16,13 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
+
+    public UsuarioService(UsuarioRepository usuarioRepository) {
+        this.usuarioRepository = usuarioRepository;
+    }
 
     @Transactional(readOnly = true)
     public List<UsuarioDTO> listarTodos() {
@@ -38,20 +40,14 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioDTO criar(UsuarioCreateDTO dto) {
-        if (usuarioRepository.existsByEmail(dto.getEmail())) {
-            throw new BusinessException("Já existe um usuário cadastrado com o email: " + dto.getEmail());
+        if (usuarioRepository.existsByEmail(dto.email())) {
+            throw new BusinessException("Já existe um usuário cadastrado com o email: " + dto.email());
         }
-        if (usuarioRepository.existsByCpf(dto.getCpf())) {
-            throw new BusinessException("Já existe um usuário cadastrado com o CPF: " + dto.getCpf());
+        if (usuarioRepository.existsByCpf(dto.cpf())) {
+            throw new BusinessException("Já existe um usuário cadastrado com o CPF: " + dto.cpf());
         }
 
-        Usuario usuario = Usuario.builder()
-                .nome(dto.getNome())
-                .email(dto.getEmail())
-                .senha(dto.getSenha())
-                .cpf(dto.getCpf())
-                .telefone(dto.getTelefone())
-                .build();
+        Usuario usuario = new Usuario(dto.nome(), dto.email(), dto.senha(), dto.cpf(), dto.telefone(), null);
 
         Usuario salvo = usuarioRepository.save(usuario);
         return UsuarioDTO.fromEntity(salvo);
@@ -62,20 +58,20 @@ public class UsuarioService {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + id));
 
-        if (!usuario.getEmail().equalsIgnoreCase(dto.getEmail()) && usuarioRepository.existsByEmail(dto.getEmail())) {
-            throw new BusinessException("Já existe outro usuário cadastrado com o email: " + dto.getEmail());
+        if (!usuario.getEmail().equalsIgnoreCase(dto.email()) && usuarioRepository.existsByEmail(dto.email())) {
+            throw new BusinessException("Já existe outro usuário cadastrado com o email: " + dto.email());
         }
-        if (!usuario.getCpf().equalsIgnoreCase(dto.getCpf()) && usuarioRepository.existsByCpf(dto.getCpf())) {
-            throw new BusinessException("Já existe outro usuário cadastrado com o CPF: " + dto.getCpf());
+        if (!usuario.getCpf().equalsIgnoreCase(dto.cpf()) && usuarioRepository.existsByCpf(dto.cpf())) {
+            throw new BusinessException("Já existe outro usuário cadastrado com o CPF: " + dto.cpf());
         }
 
-        usuario.setNome(dto.getNome());
-        usuario.setEmail(dto.getEmail());
-        if (dto.getSenha() != null && !dto.getSenha().isBlank()) {
-            usuario.setSenha(dto.getSenha());
+        usuario.setNome(dto.nome());
+        usuario.setEmail(dto.email());
+        if (dto.senha() != null && !dto.senha().isBlank()) {
+            usuario.setSenha(dto.senha());
         }
-        usuario.setCpf(dto.getCpf());
-        usuario.setTelefone(dto.getTelefone());
+        usuario.setCpf(dto.cpf());
+        usuario.setTelefone(dto.telefone());
 
         Usuario atualizado = usuarioRepository.save(usuario);
         return UsuarioDTO.fromEntity(atualizado);
@@ -91,10 +87,10 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public LoginResponseDTO autenticar(LoginRequestDTO dto) {
-        Usuario usuario = usuarioRepository.findByEmail(dto.getEmail())
+        Usuario usuario = usuarioRepository.findByEmail(dto.email())
                 .orElseThrow(() -> new BusinessException("Credenciais inválidas: usuário não encontrado"));
 
-        if (!usuario.getSenha().equals(dto.getSenha())) {
+        if (!usuario.getSenha().equals(dto.senha())) {
             throw new BusinessException("Credenciais inválidas: senha incorreta");
         }
 
@@ -102,11 +98,7 @@ public class UsuarioService {
                 UUID.randomUUID().toString().replace("-", "") +
                 ".fintech_token_signature";
 
-        return LoginResponseDTO.builder()
-                .token(fakeJwt)
-                .tokenType("Bearer")
-                .usuario(UsuarioDTO.fromEntity(usuario))
-                .message("Autenticação realizada com sucesso!")
-                .build();
+        return new LoginResponseDTO(fakeJwt, "Bearer", UsuarioDTO.fromEntity(usuario),
+                "Autenticação realizada com sucesso!");
     }
 }

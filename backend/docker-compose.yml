@@ -1,0 +1,27 @@
+# Oracle local para desenvolvimento e CI. Lê ORACLE_USER e ORACLE_PASSWORD do
+# ambiente ou de um arquivo .env nesta pasta (veja .env.example).
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    # Reduz a memória do Oracle para caber numa VM Docker de 2 GB.
+    entrypoint: ["/opt/fintech-db/local/start.sh"]
+    ports:
+      - "127.0.0.1:1521:1521"
+    environment:
+      APP_USER: ${ORACLE_USER:?defina ORACLE_USER}
+      APP_USER_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./db:/opt/fintech-db:ro
+      - ./db/local/schema.sh:/container-entrypoint-startdb.d/01-fintech.sh:ro
+    # O segundo argumento faz a imagem ignorar as marcas de primeiro boot, que ficam no
+    # contêiner quando ele é interrompido; o marcador do schema diz se terminou.
+    healthcheck:
+      # O marcador só existe depois que schema.sh criou o schema.
+      test: ["CMD-SHELL", "healthcheck.sh FREEPDB1 sem-marcas-de-boot && test -f /opt/oracle/oradata/.fintech-schema"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  oracle-data:

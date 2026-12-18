@@ -9,7 +9,7 @@ The pre-migration code is kept at the `v0-fastapi` tag.
 | # | Part | Needs | Status |
 |---|------|-------|--------|
 | 1 | Grand Finale base | — | ✅ Complete |
-| 2 | Backend on Oracle | 1 | Open |
+| 2 | Backend on Oracle | 1 | ✅ Complete |
 | 3 | Frontend in TypeScript and Tailwind | 1 | Open |
 | 4 | Secure login | 2, 3 | Open |
 | 5 | Course feature set ("Quadro 5") | 4 | Open |
@@ -22,10 +22,10 @@ Parts 2 and 3 can run in parallel.
 Spring Boot backend (`backend/`) and React + Vite frontend (`frontend/`) replace the FastAPI and CRA apps. Supabase, Bedrock and the AWS deploy are removed. Seed users are synthetic.
 
 - [x] CI runs `./mvnw -B verify` on Temurin 21, and `npm ci`, lint and build on Node 24
-- [x] The app runs locally on H2
+- [x] The app runs locally (on H2 at the time; on Oracle since part 2)
 - [x] No personal e-mail in the repository files
 
-## 2. Backend on Oracle
+## 2. Backend on Oracle ✅
 
 - Spring Boot 3.5.16; no Lombok (DTOs become records), no springdoc, no H2
 - Oracle Database Free on Colima (2 CPUs, 2 GB) for development and CI

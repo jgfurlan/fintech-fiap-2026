@@ -7,14 +7,14 @@
 | # | Part | Status |
 |---|------|--------|
 | 1 | Grand Finale base | ✅ Complete |
-| 2 | Backend on Oracle | Open |
+| 2 | Backend on Oracle | ✅ Complete |
 | 3 | Frontend in TypeScript and Tailwind | Open |
 | 4 | Secure login | Open |
 | 5 | Course feature set | Open |
 | 6 | FIAP delivery | Open |
 
 ## Current Stack
-- Backend: Spring Boot 3, Java 21, Maven Wrapper, H2 in memory (Oracle profile available)
+- Backend: Spring Boot 3.5.16, Java 21, Maven Wrapper, Oracle (Database Free via `backend/docker-compose.yml`)
 - Frontend: React 19, Vite, React Router
 - CI: GitHub Actions on pull requests; no automatic deploy
 

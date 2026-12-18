@@ -66,26 +66,35 @@ if (!localStorage.getItem('fintech_initialized')) {
   localStorage.setItem('fintech_initialized', 'true');
 }
 
+// Só a falta de resposta liga o modo offline; uma recusa da API tem de chegar à tela.
+class SemResposta extends Error {}
+
+function exigirSemResposta(err) {
+  if (!(err instanceof SemResposta)) throw err;
+}
+
 async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
+  let res;
   try {
-    const res = await fetch(url, {
+    res = await fetch(url, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
         ...(options.headers || {})
       }
     });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || `Erro HTTP ${res.status}: ${res.statusText}`);
-    }
-    if (res.status === 204) return null;
-    return await res.json();
   } catch (err) {
     console.warn(`[API] Falha de conexão com ${url}. Utilizando mock fallback local:`, err.message);
-    throw err;
+    throw new SemResposta(err.message);
   }
+  if (!res.ok) {
+    const problema = await res.json().catch(() => ({}));
+    const campos = Object.values(problema.errors || {}).join('. ');
+    throw new Error(campos || problema.detail || `Erro HTTP ${res.status}: ${res.statusText}`);
+  }
+  if (res.status === 204) return null;
+  return await res.json();
 }
 
 // ==========================================
@@ -98,7 +107,8 @@ export const authApi = {
         method: 'POST',
         body: JSON.stringify({ email, senha })
       });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const users = getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
       const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
       if (!user) throw new Error('Usuário não encontrado');
@@ -120,14 +130,16 @@ export const usuariosApi = {
   listar: async () => {
     try {
       return await request('/usuarios');
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       return getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
     }
   },
   buscarPorId: async (id) => {
     try {
       return await request(`/usuarios/${id}`);
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
       const found = list.find(u => u.id === Number(id));
       if (!found) throw new Error('Usuário não encontrado');
@@ -140,7 +152,8 @@ export const usuariosApi = {
         method: 'POST',
         body: JSON.stringify(dados)
       });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
       const novo = {
         ...dados,
@@ -158,7 +171,8 @@ export const usuariosApi = {
         method: 'PUT',
         body: JSON.stringify(dados)
       });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
       const idx = list.findIndex(u => u.id === Number(id));
       if (idx === -1) throw new Error('Usuário não encontrado');
@@ -170,7 +184,8 @@ export const usuariosApi = {
   deletar: async (id) => {
     try {
       return await request(`/usuarios/${id}`, { method: 'DELETE' });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       let list = getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
       list = list.filter(u => u.id !== Number(id));
       setStorage('usuarios', list);
@@ -186,14 +201,16 @@ export const categoriasApi = {
   listar: async () => {
     try {
       return await request('/categorias');
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       return getStorage('categorias', INITIAL_MOCK_DATA.categorias);
     }
   },
   buscarPorId: async (id) => {
     try {
       return await request(`/categorias/${id}`);
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('categorias', INITIAL_MOCK_DATA.categorias);
       const found = list.find(c => c.id === Number(id));
       if (!found) throw new Error('Categoria não encontrada');
@@ -206,7 +223,8 @@ export const categoriasApi = {
         method: 'POST',
         body: JSON.stringify(dados)
       });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('categorias', INITIAL_MOCK_DATA.categorias);
       const novo = {
         ...dados,
@@ -224,7 +242,8 @@ export const categoriasApi = {
         method: 'PUT',
         body: JSON.stringify(dados)
       });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('categorias', INITIAL_MOCK_DATA.categorias);
       const idx = list.findIndex(c => c.id === Number(id));
       if (idx === -1) throw new Error('Categoria não encontrada');
@@ -240,7 +259,8 @@ export const categoriasApi = {
   deletar: async (id) => {
     try {
       return await request(`/categorias/${id}`, { method: 'DELETE' });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       let list = getStorage('categorias', INITIAL_MOCK_DATA.categorias);
       list = list.filter(c => c.id !== Number(id));
       setStorage('categorias', list);
@@ -256,14 +276,16 @@ export const transacoesApi = {
   listar: async () => {
     try {
       return await request('/transacoes');
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       return getStorage('transacoes', INITIAL_MOCK_DATA.transacoes);
     }
   },
   listarPorUsuario: async (usuarioId) => {
     try {
       return await request(`/transacoes/usuario/${usuarioId}`);
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('transacoes', INITIAL_MOCK_DATA.transacoes);
       return list.filter(t => t.usuarioId === Number(usuarioId));
     }
@@ -271,7 +293,8 @@ export const transacoesApi = {
   obterResumoDashboard: async (usuarioId = 1) => {
     try {
       return await request(`/transacoes/dashboard/${usuarioId}`);
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('transacoes', INITIAL_MOCK_DATA.transacoes);
       let totalReceitas = 0;
       let totalDespesas = 0;
@@ -304,7 +327,8 @@ export const transacoesApi = {
         method: 'POST',
         body: JSON.stringify(dados)
       });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('transacoes', INITIAL_MOCK_DATA.transacoes);
       const cats = getStorage('categorias', INITIAL_MOCK_DATA.categorias);
       const users = getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
@@ -331,7 +355,8 @@ export const transacoesApi = {
         method: 'PUT',
         body: JSON.stringify(dados)
       });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       const list = getStorage('transacoes', INITIAL_MOCK_DATA.transacoes);
       const cats = getStorage('categorias', INITIAL_MOCK_DATA.categorias);
       const users = getStorage('usuarios', INITIAL_MOCK_DATA.usuarios);
@@ -356,7 +381,8 @@ export const transacoesApi = {
   deletar: async (id) => {
     try {
       return await request(`/transacoes/${id}`, { method: 'DELETE' });
-    } catch {
+    } catch (err) {
+      exigirSemResposta(err);
       let list = getStorage('transacoes', INITIAL_MOCK_DATA.transacoes);
       list = list.filter(t => t.id !== Number(id));
       setStorage('transacoes', list);

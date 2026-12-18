@@ -1,5 +1,6 @@
 package br.com.fiap.fintech.service;
 
+import br.com.fiap.fintech.domain.Dinheiro;
 import br.com.fiap.fintech.domain.model.Categoria;
 import br.com.fiap.fintech.domain.model.TipoTransacao;
 import br.com.fiap.fintech.domain.model.Transacao;
@@ -12,7 +13,6 @@ import br.com.fiap.fintech.exception.ResourceNotFoundException;
 import br.com.fiap.fintech.repository.CategoriaRepository;
 import br.com.fiap.fintech.repository.TransacaoRepository;
 import br.com.fiap.fintech.repository.UsuarioRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,12 +24,17 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class TransacaoService {
 
     private final TransacaoRepository transacaoRepository;
     private final UsuarioRepository usuarioRepository;
     private final CategoriaRepository categoriaRepository;
+
+    public TransacaoService(TransacaoRepository transacaoRepository, UsuarioRepository usuarioRepository, CategoriaRepository categoriaRepository) {
+        this.transacaoRepository = transacaoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.categoriaRepository = categoriaRepository;
+    }
 
     @Transactional(readOnly = true)
     public List<TransacaoDTO> listarTodas() {
@@ -57,25 +62,17 @@ public class TransacaoService {
 
     @Transactional
     public TransacaoDTO criar(TransacaoCreateDTO dto) {
-        Usuario usuario = usuarioRepository.findById(dto.getUsuarioId())
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + dto.getUsuarioId()));
+        Usuario usuario = usuarioRepository.findById(dto.usuarioId())
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + dto.usuarioId()));
 
-        Categoria categoria = categoriaRepository.findById(dto.getCategoriaId())
-                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com ID: " + dto.getCategoriaId()));
+        Categoria categoria = categoriaRepository.findById(dto.categoriaId())
+                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com ID: " + dto.categoriaId()));
 
-        if (dto.getValor().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException("O valor da transação deve ser positivo e maior que zero");
-        }
+        exigirValorPositivo(dto.valor());
 
-        Transacao transacao = Transacao.builder()
-                .descricao(dto.getDescricao())
-                .valor(dto.getValor())
-                .data(dto.getData() != null ? dto.getData() : LocalDate.now())
-                .tipo(dto.getTipo())
-                .usuario(usuario)
-                .categoria(categoria)
-                .observacao(dto.getObservacao())
-                .build();
+        Transacao transacao = new Transacao(dto.descricao(), dto.valor(),
+                dto.data() != null ? dto.data() : LocalDate.now(),
+                dto.tipo(), usuario, categoria, dto.observacao());
 
         Transacao salva = transacaoRepository.save(transacao);
         return TransacaoDTO.fromEntity(salva);
@@ -86,25 +83,23 @@ public class TransacaoService {
         Transacao transacao = transacaoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Transação não encontrada com ID: " + id));
 
-        Usuario usuario = usuarioRepository.findById(dto.getUsuarioId())
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + dto.getUsuarioId()));
+        Usuario usuario = usuarioRepository.findById(dto.usuarioId())
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + dto.usuarioId()));
 
-        Categoria categoria = categoriaRepository.findById(dto.getCategoriaId())
-                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com ID: " + dto.getCategoriaId()));
+        Categoria categoria = categoriaRepository.findById(dto.categoriaId())
+                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com ID: " + dto.categoriaId()));
 
-        if (dto.getValor().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException("O valor da transação deve ser positivo e maior que zero");
+        exigirValorPositivo(dto.valor());
+
+        transacao.setDescricao(dto.descricao());
+        transacao.setValor(dto.valor());
+        if (dto.data() != null) {
+            transacao.setData(dto.data());
         }
-
-        transacao.setDescricao(dto.getDescricao());
-        transacao.setValor(dto.getValor());
-        if (dto.getData() != null) {
-            transacao.setData(dto.getData());
-        }
-        transacao.setTipo(dto.getTipo());
+        transacao.setTipo(dto.tipo());
         transacao.setUsuario(usuario);
         transacao.setCategoria(categoria);
-        transacao.setObservacao(dto.getObservacao());
+        transacao.setObservacao(dto.observacao());
 
         Transacao atualizada = transacaoRepository.save(transacao);
         return TransacaoDTO.fromEntity(atualizada);
@@ -124,8 +119,8 @@ public class TransacaoService {
                 ? transacaoRepository.findByUsuarioIdOrderByDataDesc(usuarioId)
                 : transacaoRepository.findAll();
 
-        BigDecimal totalReceitas = BigDecimal.ZERO;
-        BigDecimal totalDespesas = BigDecimal.ZERO;
+        BigDecimal totalReceitas = Dinheiro.ZERO;
+        BigDecimal totalDespesas = Dinheiro.ZERO;
         Map<String, BigDecimal> despesasPorCategoria = new HashMap<>();
 
         for (Transacao t : transacoes) {
@@ -133,8 +128,7 @@ public class TransacaoService {
                 totalReceitas = totalReceitas.add(t.getValor());
             } else if (t.getTipo() == TipoTransacao.DESPESA) {
                 totalDespesas = totalDespesas.add(t.getValor());
-                String catNome = t.getCategoria() != null ? t.getCategoria().getNome() : "Outros";
-                despesasPorCategoria.put(catNome, despesasPorCategoria.getOrDefault(catNome, BigDecimal.ZERO).add(t.getValor()));
+                despesasPorCategoria.merge(t.getCategoria().getNome(), t.getValor(), BigDecimal::add);
             }
         }
 
@@ -145,13 +139,13 @@ public class TransacaoService {
                 .map(TransacaoDTO::fromEntity)
                 .collect(Collectors.toList());
 
-        return DashboardSummaryDTO.builder()
-                .saldoAtual(saldoAtual)
-                .totalReceitas(totalReceitas)
-                .totalDespesas(totalDespesas)
-                .quantidadeTransacoes(transacoes.size())
-                .ultimasTransacoes(ultimas)
-                .despesasPorCategoria(despesasPorCategoria)
-                .build();
+        return new DashboardSummaryDTO(saldoAtual, totalReceitas, totalDespesas, transacoes.size(),
+                ultimas, despesasPorCategoria);
+    }
+
+    private static void exigirValorPositivo(BigDecimal valor) {
+        if (Dinheiro.normalizar(valor).compareTo(Dinheiro.ZERO) <= 0) {
+            throw new BusinessException("O valor da transação deve ser positivo e maior que zero");
+        }
     }
 }

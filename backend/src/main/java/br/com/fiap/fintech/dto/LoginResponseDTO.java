@@ -1,15 +1,11 @@
 package br.com.fiap.fintech.dto;
 
-import lombok.*;
+public record LoginResponseDTO(
+        String token,
 
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class LoginResponseDTO {
-    private String token;
-    private String tokenType;
-    private UsuarioDTO usuario;
-    private String message;
+        String tokenType,
+
+        UsuarioDTO usuario,
+
+        String message) {
 }

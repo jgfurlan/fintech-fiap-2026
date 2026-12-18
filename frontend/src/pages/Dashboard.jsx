@@ -16,14 +16,17 @@ export default function Dashboard() {
     despesasPorCategoria: {}
   });
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState('');
 
   useEffect(() => {
     async function carregarDados() {
       try {
         const data = await transacoesApi.obterResumoDashboard(user ? user.id : 1);
         setResumo(data);
+        setErro('');
       } catch (err) {
         console.error('Erro ao carregar resumo do dashboard:', err);
+        setErro(err.message);
       } finally {
         setLoading(false);
       }
@@ -46,6 +49,16 @@ export default function Dashboard() {
       <div className="page-loading">
         <div className="spinner"></div>
         <p>Atualizando métricas financeiras...</p>
+      </div>
+    );
+  }
+
+  // Sem resumo da API, zeros ou os valores anteriores passariam por saldo atual.
+  if (erro) {
+    return (
+      <div className="page-container">
+        <h1 className="page-title">Painel Geral</h1>
+        <div className="alert-error" role="alert">Não foi possível carregar o resumo: {erro}</div>
       </div>
     );
   }

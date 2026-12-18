@@ -1,2 +1,5 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# Scripts do container precisam de LF mesmo num checkout no Windows.
+*.sh text eol=lf
