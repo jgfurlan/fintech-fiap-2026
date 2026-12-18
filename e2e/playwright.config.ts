@@ -9,6 +9,18 @@ process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ''} --max-old-space-si
 const portaApi = process.env.E2E_API_PORT ?? '8080'
 const portaWeb = process.env.E2E_WEB_PORT ?? '5173'
 
+// Os testes semeiam, gravam e apagam dados (o perfil dev carrega o seed, e categorias.spec.ts tenta
+// excluir uma categoria em uso): só rodam num Oracle descartável, em loopback, que a pessoa declara.
+// Escutar a API em 127.0.0.1 não protege o banco, que o Spring alcança pela ORACLE_URL.
+const urlOracle = process.env.ORACLE_URL ?? ''
+const oracleEmLoopback = /^jdbc:oracle:thin:@(\/\/)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?[/:]/.test(urlOracle)
+if (process.env.E2E_ORACLE_DESCARTAVEL !== 'sim' || !oracleEmLoopback) {
+  throw new Error(
+    'Os E2E recusam rodar: defina ORACLE_URL apontando para localhost e E2E_ORACLE_DESCARTAVEL=sim, ' +
+      'confirmando que esse Oracle é descartável (veja e2e/README.md).',
+  )
+}
+
 const temEdge = [
   '/Applications/Microsoft Edge.app',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',

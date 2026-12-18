@@ -150,3 +150,28 @@ test('500 que só cita uma restrição, ao salvar, continua sendo falha do servi
   await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
   await expect(dialogo.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
 })
+
+// Intenção (revisão: o Oracle aceita NUMBER(15,2)): um teto válido no limite do banco não trava a edição do nome.
+test('teto no limite do banco é salvo e mantido ao editar só o nome', async ({ page }) => {
+  await page.getByRole('button', { name: 'Nova categoria' }).click()
+  let dialogo = page.getByRole('dialog', { name: 'Nova categoria' })
+  await dialogo.getByLabel('Nome').fill('Reserva grande')
+  await dialogo.getByLabel('Descrição').fill('Teto no limite')
+  await dialogo.getByLabel('Ícone').selectOption({ label: 'Geral' })
+  await dialogo.getByLabel('Teto mensal (R$)').fill('9.999.999.999.999,99')
+  await dialogo.getByRole('button', { name: 'Criar categoria' }).click()
+  await expect(page.getByText('Categoria criada.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Editar Reserva grande' }).click()
+  dialogo = page.getByRole('dialog', { name: 'Editar categoria' })
+  await expect(dialogo.getByLabel('Teto mensal (R$)')).toHaveValue('9999999999999,99')
+  await dialogo.getByLabel('Nome').fill('Reserva grande 2')
+  await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.getByText('Categoria atualizada.')).toBeVisible()
+  const cartao = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Reserva grande 2' }) })
+  await expect(cartao).toContainText('R$ 9.999.999.999.999,99')
+
+  page.once('dialog', (confirmacao) => void confirmacao.accept())
+  await page.getByRole('button', { name: 'Excluir Reserva grande 2' }).click()
+  await expect(page.getByText('Categoria excluída.')).toBeVisible()
+})

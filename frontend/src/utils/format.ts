@@ -18,8 +18,8 @@ export function hoje() {
 export function lerValor(texto: string): number | null {
   const agrupado = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(texto)
   const normalizado = (agrupado ? texto.replaceAll('.', '') : texto).replace(',', '.')
-  // As colunas de dinheiro têm 10 dígitos antes da vírgula.
-  return /^\d{1,10}(\.\d{1,2})?$/.test(normalizado) ? Number(normalizado) : null
+  // As colunas de dinheiro são NUMBER(15,2): 13 dígitos antes da vírgula.
+  return /^\d{1,13}(\.\d{1,2})?$/.test(normalizado) ? Number(normalizado) : null
 }
 
 export const escreverValor = (valor: number) => valor.toFixed(2).replace('.', ',')
