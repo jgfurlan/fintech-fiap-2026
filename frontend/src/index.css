@@ -940,7 +940,10 @@ body {
   font-weight: 500;
   box-shadow: var(--shadow-md);
   animation: slideDown 0.3s ease-out;
-  /* Fixo e acima do modal, que fica aberto quando a API recusa o envio. */
+}
+
+/* Quando a API recusa um envio o modal continua aberto e o fundo escondia o erro. */
+body:has(.modal-overlay) .notification-toast.toast-error {
   position: fixed;
   top: 0.75rem;
   left: 1rem;
