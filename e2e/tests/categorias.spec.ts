@@ -112,12 +112,17 @@ test('o cartão mostra o ícone salvo', async ({ page }) => {
   await expect(cartao.locator('[data-icone="car"]')).toBeVisible()
 })
 
-test('teto colado com sinal ou separador errado não é convertido nem salvo', async ({ page }) => {
+test('teto digitado ou colado com sinal ou separador errado não é convertido nem salvo', async ({ page }) => {
   const gravacoes: string[] = []
   page.on('request', (pedido) => pedido.method() !== 'GET' && gravacoes.push(pedido.url()))
   await page.getByRole('button', { name: 'Editar Transporte' }).click()
   const dialogo = page.getByRole('dialog')
   const teto = dialogo.getByLabel('Teto mensal (R$)')
+  await teto.clear()
+  await teto.pressSequentially('-50')
+  await expect(teto).toHaveValue('-50')
+  await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(teto).toBeFocused()
   await teto.fill('-50')
   await expect(teto).toHaveAccessibleDescription('Use só números, como 1234,56.')
   await dialogo.getByRole('button', { name: 'Salvar alterações' }).click()

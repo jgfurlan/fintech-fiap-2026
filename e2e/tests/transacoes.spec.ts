@@ -24,7 +24,8 @@ test('envio incompleto é barrado campo a campo e o valor só aceita números', 
   await expect(dialogo.getByLabel('Observação (opcional)')).not.toHaveAttribute('required')
 
   await dialogo.getByLabel('Valor (R$)').pressSequentially('R$ 1a2,5x')
-  await expect(dialogo.getByLabel('Valor (R$)')).toHaveValue('12,5')
+  await expect(dialogo.getByLabel('Valor (R$)')).toHaveValue('R$ 1a2,5x')
+  await expect(dialogo.getByLabel('Valor (R$)')).toHaveAccessibleDescription('Use só números, como 1234,56.')
 })
 
 test('cria, busca, filtra, edita e exclui', async ({ page }) => {
@@ -62,7 +63,7 @@ test('cria, busca, filtra, edita e exclui', async ({ page }) => {
   await expect(linha).toHaveCount(0)
 })
 
-test('valor colado com sinal ou separador errado não é convertido nem salvo', async ({ page }) => {
+test('valor digitado ou colado com sinal ou separador errado não é convertido nem salvo', async ({ page }) => {
   const gravacoes: string[] = []
   page.on('request', (pedido) => pedido.method() !== 'GET' && gravacoes.push(pedido.url()))
   await page.getByRole('button', { name: 'Nova transação' }).click()
@@ -70,6 +71,10 @@ test('valor colado com sinal ou separador errado não é convertido nem salvo', 
   const valor = dialogo.getByLabel('Valor (R$)')
   await dialogo.getByLabel('Descrição').fill('Padaria')
   await dialogo.getByLabel('Categoria').selectOption({ label: 'Alimentação & Mercado' })
+  await valor.pressSequentially('-50')
+  await expect(valor).toHaveValue('-50')
+  await dialogo.getByRole('button', { name: 'Criar transação' }).click()
+  await expect(valor).toBeFocused()
   await valor.fill('20')
   await valor.fill('-50')
   await expect(valor).toHaveValue('-50')

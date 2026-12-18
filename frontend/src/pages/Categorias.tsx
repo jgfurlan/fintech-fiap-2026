@@ -8,7 +8,7 @@ import { useDados } from '../hooks/useDados'
 import { useFormulario } from '../hooks/useFormulario'
 import { api, type ApiError } from '../services/api'
 import type { Categoria, DadosCategoria, TipoCategoria } from '../types'
-import { escreverValor, formatarMoeda, lerValor, recusarTecla, SO_NUMEROS, soValor } from '../utils/format'
+import { escreverValor, formatarMoeda, lerValor, SO_NUMEROS, soValor } from '../utils/format'
 
 const TIPOS: Record<TipoCategoria, string> = { DESPESA: 'Despesa', RECEITA: 'Receita', AMBOS: 'Receita e despesa' }
 
@@ -94,7 +94,7 @@ function Formulario({ categoria, aoSalvar, aoCancelar }: PropsFormulario) {
       </div>
       {temTeto && (
         <Campo id="limite" rotulo="Teto mensal (R$)" erro={soValor(limite) ? erros.limite : SO_NUMEROS}>
-          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={limite} onKeyDown={recusarTecla} onChange={(e) => setLimite(e.target.value)} />}
+          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={limite} onChange={(e) => setLimite(e.target.value)} />}
         </Campo>
       )}
       <div className="flex flex-wrap justify-end gap-3">

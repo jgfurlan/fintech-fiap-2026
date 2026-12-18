@@ -10,7 +10,7 @@ import { useDados } from '../hooks/useDados'
 import { useFormulario } from '../hooks/useFormulario'
 import { api } from '../services/api'
 import type { Categoria, DadosTransacao, TipoTransacao, Transacao } from '../types'
-import { escreverValor, formatarData, formatarMoeda, hoje, lerValor, recusarTecla, SO_NUMEROS, soValor } from '../utils/format'
+import { escreverValor, formatarData, formatarMoeda, hoje, lerValor, SO_NUMEROS, soValor } from '../utils/format'
 
 const FILTROS = [
   { valor: 'TODAS', rotulo: 'Todas' },
@@ -91,7 +91,7 @@ function Formulario({ transacao, categorias, aoSalvar, aoCancelar }: PropsFormul
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="valor" rotulo="Valor (R$)" erro={soValor(valor) ? erros.valor : SO_NUMEROS}>
-          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={valor} onKeyDown={recusarTecla} onChange={(e) => setValor(e.target.value)} />}
+          {(controle) => <input {...controle} inputMode="decimal" autoComplete="off" placeholder="0,00" className="control" value={valor} onChange={(e) => setValor(e.target.value)} />}
         </Campo>
         <Campo id="data" rotulo="Data" erro={erros.data}>
           {(controle) => <input {...controle} type="date" className="control" value={data} onChange={(e) => setData(e.target.value)} />}
