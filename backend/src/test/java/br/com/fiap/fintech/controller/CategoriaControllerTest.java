@@ -62,6 +62,14 @@ class CategoriaControllerTest extends ControllerTest {
     }
 
     @Test
+    void limitBelowTheColumnRangeIs400() throws Exception {
+        mvc.perform(json(post("/api/categorias"),
+                        "{\"nome\":\"Viagem\",\"limiteMensal\":-10000000000000,\"tipo\":\"DESPESA\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.limiteMensal").value("O limite mensal é pequeno demais"));
+    }
+
+    @Test
     void unknownTypeInThePathIs400() throws Exception {
         mvc.perform(get("/api/categorias/tipo/OUTRO")).andExpect(status().isBadRequest());
     }

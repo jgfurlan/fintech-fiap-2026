@@ -33,6 +33,32 @@ jobs:
             echo "ORACLE_PASSWORD=$password"
           } >> "$GITHUB_ENV"
 
+      # O banco roda no mesmo limite do ambiente de desenvolvimento: Colima com 2 CPUs e 2 GB.
+      - name: Start Colima (2 CPUs, 2 GB)
+        env:
+          COLIMA_VERSION: v0.10.3
+          COLIMA_SHA256: 54ea35f4847815d0a1445dbc2bc3dd6469518a38a9e960449e96b044d248d00d
+          LIMA_VERSION: 2.3.1
+          LIMA_SHA256: 7689effbf7725295236084c620d8f6c53e3a5a8d262f14c92fd2e19459e51f13
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils
+          sudo chmod 666 /dev/kvm
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/abiosoft/colima/releases/download/$COLIMA_VERSION/colima-Linux-x86_64"
+          curl -fsSLO "https://github.com/lima-vm/lima/releases/download/v$LIMA_VERSION/lima-$LIMA_VERSION-Linux-x86_64.tar.gz"
+          sha256sum -c - <<EOF
+          $COLIMA_SHA256  colima-Linux-x86_64
+          $LIMA_SHA256  lima-$LIMA_VERSION-Linux-x86_64.tar.gz
+          EOF
+          sudo tar -xzf "lima-$LIMA_VERSION-Linux-x86_64.tar.gz" -C /usr/local
+          sudo install colima-Linux-x86_64 /usr/local/bin/colima
+          colima start --cpu 2 --memory 2
+          read -r cpus memory <<< "$(docker info --format '{{.NCPU}} {{.MemTotal}}')"
+          echo "Docker: $(docker info --format '{{.Name}}'), $cpus CPUs, $memory bytes"
+          test "$cpus" -eq 2
+          test "$memory" -le 2147483648
+
       - name: Start Oracle Database Free
         run: docker compose up -d --wait --wait-timeout 600
 

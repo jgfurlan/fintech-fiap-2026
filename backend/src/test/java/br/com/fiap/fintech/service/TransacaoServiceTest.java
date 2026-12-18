@@ -29,7 +29,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Intenção: dinheiro em BigDecimal com duas casas (HALF_EVEN) e totais do painel.
 @ExtendWith(MockitoExtension.class)
 class TransacaoServiceTest {
 

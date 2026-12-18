@@ -18,7 +18,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Intenção: regras de categoria (nome único, ícone padrão).
 @ExtendWith(MockitoExtension.class)
 class CategoriaServiceTest {
 

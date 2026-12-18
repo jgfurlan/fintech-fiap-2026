@@ -11,8 +11,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-// Intenção: CRUD REST com o status HTTP certo (200, 201, 204, 400, 404) e erros em ProblemDetail.
-// Cada teste roda numa transação desfeita no fim.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

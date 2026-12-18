@@ -14,7 +14,7 @@ assets/     Referências visuais (mock de destino do front)
 
 ## Pré-requisitos
 
-- JDK 21 (Temurin ou OpenJDK)
+- JDK 21 (Temurin)
 - Node.js 24 LTS (a versão está em [.nvmrc](.nvmrc))
 - Docker com Compose, para o Oracle local (no macOS, o [Colima](https://github.com/abiosoft/colima))
 - Git
@@ -26,7 +26,8 @@ O Maven não precisa ser instalado: o projeto traz o Maven Wrapper.
 Instale as ferramentas uma vez, com o [Homebrew](https://brew.sh):
 
 ```bash
-brew install openjdk@21 node@24 colima docker docker-compose
+brew install --cask temurin@21
+brew install node@24 colima docker docker-compose
 mkdir -p ~/.docker/cli-plugins && ln -sf "$(brew --prefix docker-compose)/bin/docker-compose" ~/.docker/cli-plugins/docker-compose
 colima start --cpu 2 --memory 2
 git clone https://github.com/jgfurlan/fintech-fiap-2026.git
@@ -46,7 +47,7 @@ cd fintech-fiap-2026/backend
 colima start
 docker compose up -d --wait
 set -a; source .env; set +a
-export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
@@ -108,7 +109,7 @@ Abra <http://localhost:5173>.
 
 ## Usuários de teste
 
-Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-sinteticos.sql) quando o banco não tem nenhum usuário. Sem o perfil, nada é semeado.
+Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-sinteticos.sql) quando o banco não tem nenhum usuário nem categoria. Sem o perfil, nada é semeado.
 
 | Perfil | E-mail | Senha |
 |---|---|---|
@@ -122,7 +123,7 @@ A tela de login tem botões de acesso rápido para os dois.
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
 - O Hibernate só confere o schema (`ddl-auto=validate`); ele não cria nem altera nada.
 - As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1 uma vez, rode o script de dados se quiser, e defina as três variáveis.
-- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`.
+- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`.
 
 ## API
 
@@ -137,7 +138,7 @@ Os testes do backend precisam do Oracle no ar e das três variáveis. Cada teste
 No macOS, na raiz do repositório (os parênteses mantêm o terminal na raiz):
 
 ```bash
-export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 export PATH="$(brew --prefix node@24)/bin:$PATH"
 (cd backend && docker compose up -d --wait && set -a && source .env && set +a && ./mvnw -B verify)
 (cd frontend && npm ci && npm run lint && npm run build)

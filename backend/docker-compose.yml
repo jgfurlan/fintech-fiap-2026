@@ -8,16 +8,19 @@ services:
     ports:
       - "127.0.0.1:1521:1521"
     environment:
-      ORACLE_RANDOM_PASSWORD: "yes"
+      # SYS e SYSTEM usam a mesma senha: a aleatória da imagem é impressa no log.
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD}
       APP_USER: ${ORACLE_USER:?defina ORACLE_USER}
       APP_USER_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD}
     volumes:
       - oracle-data:/opt/oracle/oradata
       - ./db:/opt/fintech-db:ro
-      - ./db/local/init.sh:/container-entrypoint-initdb.d/01-fintech.sh:ro
+      - ./db/local/schema.sh:/container-entrypoint-startdb.d/01-fintech.sh:ro
+    # O segundo argumento faz a imagem ignorar as marcas de primeiro boot, que ficam no
+    # contêiner quando ele é interrompido; o marcador do schema diz se terminou.
     healthcheck:
-      # O marcador só existe depois que init.sh criou o schema.
-      test: ["CMD-SHELL", "healthcheck.sh && test -f /opt/oracle/oradata/.fintech-schema"]
+      # O marcador só existe depois que schema.sh criou o schema.
+      test: ["CMD-SHELL", "healthcheck.sh FREEPDB1 sem-marcas-de-boot && test -f /opt/oracle/oradata/.fintech-schema"]
       interval: 10s
       timeout: 5s
       retries: 60

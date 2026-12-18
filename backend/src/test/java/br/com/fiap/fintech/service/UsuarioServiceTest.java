@@ -19,7 +19,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Intenção: e-mail e CPF únicos, e login só com a senha certa.
 @ExtendWith(MockitoExtension.class)
 class UsuarioServiceTest {
 

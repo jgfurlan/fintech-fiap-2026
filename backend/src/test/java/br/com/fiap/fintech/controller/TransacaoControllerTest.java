@@ -5,6 +5,8 @@ import br.com.fiap.fintech.domain.model.Categoria;
 import br.com.fiap.fintech.domain.model.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDate;
 
@@ -87,7 +89,22 @@ class TransacaoControllerTest extends ControllerTest {
 
     @Test
     void unreadableJsonIs400() throws Exception {
-        mvc.perform(json(post("/api/transacoes"), "{\"valor\":")).andExpect(status().isBadRequest());
+        mvc.perform(json(post("/api/transacoes"), "{\"valor\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            tipo       | "OUTRO"
+            data       | "10/12/2026"
+            valor      | "abc"
+            usuarioId  | "abc"
+            """)
+    void unconvertibleValueNamesTheField(String campo, String valor) throws Exception {
+        mvc.perform(json(post("/api/transacoes"), "{\"%s\":%s}".formatted(campo, valor)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors." + campo).value("Valor inválido"));
     }
 
     @Test

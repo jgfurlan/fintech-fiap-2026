@@ -6,20 +6,24 @@ import br.com.fiap.fintech.domain.model.TipoCategoria;
 import br.com.fiap.fintech.domain.model.Transacao;
 import br.com.fiap.fintech.domain.model.Usuario;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// Intenção: os repositórios e o DDL de db/ funcionam na Oracle de verdade.
 @DataJpaTest
+@ExtendWith(OutputCaptureExtension.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class OracleRepositoryTest {
 
@@ -55,13 +59,35 @@ class OracleRepositoryTest {
     }
 
     @Test
-    void emailIsUnique() {
+    @SuppressWarnings("unchecked")
+    void moneyColumnsAreNumber15With2Decimals() {
+        List<Object[]> colunas = em.getEntityManager().createNativeQuery("""
+                SELECT column_name, data_precision, data_scale FROM user_tab_columns
+                WHERE table_name IN ('T_FIN_CATEGORIA', 'T_FIN_TRANSACAO') AND column_name LIKE 'VL\\_%' ESCAPE '\\'
+                ORDER BY column_name""").getResultList();
+
+        assertThat(colunas)
+                .extracting(c -> c[0] + " " + c[1] + "," + c[2])
+                .containsExactly("VL_LIMITE_MENSAL 15,2", "VL_TRANSACAO 15,2");
+    }
+
+    @Test
+    void bothForeignKeysAreIndexed() {
+        assertThat(em.getEntityManager().createNativeQuery(
+                "SELECT column_name FROM user_ind_columns WHERE index_name LIKE 'IX_FIN%' ORDER BY column_name")
+                .getResultList())
+                .isEqualTo(List.of("ID_CATEGORIA", "ID_USUARIO"));
+    }
+
+    @Test
+    void emailIsUnique(CapturedOutput log) {
         usuarios.saveAndFlush(Dados.usuario());
         Usuario repetido = new Usuario("Outra Pessoa", "marina.souza@example.org", "senha2026",
                 "999.888.777-66", null, null);
 
         assertThatThrownBy(() -> usuarios.saveAndFlush(repetido))
                 .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(log).doesNotContain("marina.souza@example.org");
     }
 
     @Test

@@ -8,7 +8,6 @@ import org.springframework.context.ApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Intenção: o app sobe contra a Oracle com ddl-auto=validate e só semeia no perfil dev.
 @SpringBootTest
 class FintechApplicationTests {
 

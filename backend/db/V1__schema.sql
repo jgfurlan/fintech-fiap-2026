@@ -46,3 +46,7 @@ CREATE TABLE T_FIN_TRANSACAO (
         REFERENCES T_FIN_CATEGORIA (id_categoria),
     CONSTRAINT CK_FIN_TRANSACAO_TIPO CHECK (tp_transacao IN ('RECEITA', 'DESPESA'))
 );
+
+-- Sem indice na chave estrangeira, o Oracle trava a tabela filha ao excluir o pai.
+CREATE INDEX IX_FIN_TRANSACAO_USUARIO ON T_FIN_TRANSACAO (id_usuario);
+CREATE INDEX IX_FIN_TRANSACAO_CATEGORIA ON T_FIN_TRANSACAO (id_categoria);

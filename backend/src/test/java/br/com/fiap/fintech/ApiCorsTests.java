@@ -18,8 +18,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Intenção: a API aceita no navegador somente a origem do front.
-// Histórico: um @CrossOrigin(origins = "*") por controller, somado a allowCredentials, fazia tudo responder 500.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

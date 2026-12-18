@@ -16,7 +16,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Intenção: erro 500 genérico, sem a mensagem interna da exceção.
 @WebMvcTest(CategoriaController.class)
 class InternalErrorTest {
 

@@ -2,6 +2,7 @@ package br.com.fiap.fintech.dto;
 
 import br.com.fiap.fintech.domain.model.TipoCategoria;
 import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -19,6 +20,7 @@ public record CategoriaCreateDTO(
         @Size(max = 50, message = "O ícone deve ter no máximo 50 caracteres")
         String icone,
 
+        @DecimalMin(value = "-9999999999999.99", message = "O limite mensal é pequeno demais")
         @DecimalMax(value = "9999999999999.99", message = "O limite mensal é grande demais")
         BigDecimal limiteMensal,
 
