@@ -10,7 +10,7 @@ npm run browsers
 npm test
 ```
 
-Os testes sobem o backend e o frontend sozinhos e param os dois no fim. Se as portas 8080 ou 5173 estiverem ocupadas, use `E2E_API_PORT` e `E2E_WEB_PORT`. O Edge entra na rodada quando está instalado. `CAPTURAS=<pasta> npm test` grava também as capturas das telas.
+Os testes sobem o backend e o frontend sozinhos e param os dois no fim. O backend precisa do Oracle local no ar (`docker compose up -d --wait` em `backend`) e das variáveis `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD` no terminal que roda os testes; o perfil `dev` carrega os usuários de teste num banco vazio. Cada teste desfaz o que grava. Se as portas 8080 ou 5173 estiverem ocupadas, use `E2E_API_PORT` e `E2E_WEB_PORT`. O Edge entra na rodada quando está instalado. `CAPTURAS=<pasta> npm test` grava também as capturas das telas.
 
 ## Conferência manual
 

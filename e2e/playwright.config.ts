@@ -17,7 +17,7 @@ const temEdge = [
 
 export default defineConfig({
   testDir: './tests',
-  // Os testes dividem o banco em memória da API: um de cada vez.
+  // Os testes dividem o mesmo banco: um de cada vez.
   workers: 1,
   retries: 0,
   reporter: [['list']],
@@ -44,8 +44,9 @@ export default defineConfig({
     {
       command: process.platform === 'win32' ? 'mvnw.cmd -q spring-boot:run' : './mvnw -q spring-boot:run',
       cwd: '../backend',
-      // Banco descartável com senhas de exemplo: não escuta fora desta máquina.
-      env: { SERVER_PORT: portaApi, SERVER_ADDRESS: '127.0.0.1' },
+      // O perfil dev carrega os usuários sintéticos num banco vazio. ORACLE_URL, ORACLE_USER e
+      // ORACLE_PASSWORD vêm do ambiente de quem roda; a API não escuta fora desta máquina.
+      env: { SERVER_PORT: portaApi, SERVER_ADDRESS: '127.0.0.1', SPRING_PROFILES_ACTIVE: 'dev' },
       url: `http://127.0.0.1:${portaApi}/api/categorias`,
       timeout: 180_000,
       reuseExistingServer: false,
