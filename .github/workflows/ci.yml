@@ -53,20 +53,14 @@ jobs:
           EOF
           sudo tar -xzf "lima-$LIMA_VERSION-Linux-x86_64.tar.gz" -C /usr/local
           sudo install colima-Linux-x86_64 /usr/local/bin/colima
+          # QEMU 10.2 and later can abort under network load when it uses io_uring. The VM dies
+          # during the image pull and Docker hangs: https://gitlab.com/qemu-project/qemu/-/work_items/3285
+          sudo sysctl -w kernel.io_uring_disabled=2
           colima start --cpu 2 --memory 2
           read -r cpus memory <<< "$(docker info --format '{{.NCPU}} {{.MemTotal}}')"
           echo "Docker: $(docker info --format '{{.Name}}'), $cpus CPUs, $memory bytes"
           test "$cpus" -eq 2
           test "$memory" -le 2147483648
-
-      # Pulling inside the 2 GB VM stalled until the connection dropped, twice. The runner's own
-      # Docker pulls the image and streams it into the VM, which then only unpacks one layer at a time.
-      - name: Load the Oracle image into Colima
-        timeout-minutes: 15
-        run: |
-          image="$(docker compose config --images)"
-          docker --context default pull "$image"
-          docker --context default save "$image" | docker --context colima load
 
       - name: Start Oracle Database Free
         timeout-minutes: 15
@@ -78,10 +72,10 @@ jobs:
       - name: Show Oracle log
         if: failure()
         run: |
-          docker compose logs --tail 200 oracle || true
-          colima status || true
-          colima ssh -- sh -c 'free -m; dmesg | tail -n 30' || true
-          tail -n 30 "$HOME/.colima/_lima/colima/ha.stderr.log" || true
+          timeout 60 docker compose logs --tail 200 oracle || true
+          timeout 60 colima status || true
+          timeout 60 colima ssh -- sh -c 'free -m; dmesg | tail -n 30' || true
+          tail -n 30 "$HOME/.config/colima/_lima/colima/ha.stderr.log" || true
 
   frontend:
     name: Frontend — typecheck, lint & build
