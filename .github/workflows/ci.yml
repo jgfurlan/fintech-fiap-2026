@@ -59,7 +59,17 @@ jobs:
           test "$cpus" -eq 2
           test "$memory" -le 2147483648
 
+      # Pulling inside the 2 GB VM stalled until the connection dropped, twice. The runner's own
+      # Docker pulls the image and streams it into the VM, which then only unpacks one layer at a time.
+      - name: Load the Oracle image into Colima
+        timeout-minutes: 15
+        run: |
+          image="$(docker compose config --images)"
+          docker --context default pull "$image"
+          docker --context default save "$image" | docker --context colima load
+
       - name: Start Oracle Database Free
+        timeout-minutes: 15
         run: docker compose up -d --wait --wait-timeout 600
 
       - name: Build and test
@@ -67,7 +77,11 @@ jobs:
 
       - name: Show Oracle log
         if: failure()
-        run: docker compose logs --tail 200 oracle
+        run: |
+          docker compose logs --tail 200 oracle || true
+          colima status || true
+          colima ssh -- sh -c 'free -m; dmesg | tail -n 30' || true
+          tail -n 30 "$HOME/.colima/_lima/colima/ha.stderr.log" || true
 
   frontend:
     name: Frontend — lint & build
