@@ -11,13 +11,32 @@ const portaWeb = process.env.E2E_WEB_PORT ?? '5173'
 
 // Os testes semeiam, gravam e apagam dados (o perfil dev carrega o seed, e categorias.spec.ts tenta
 // excluir uma categoria em uso): só rodam num Oracle descartável, em loopback, que a pessoa declara.
-// Escutar a API em 127.0.0.1 não protege o banco, que o Spring alcança pela ORACLE_URL.
+// Escutar a API em 127.0.0.1 não protege o banco, que o Spring alcança pela URL do datasource.
 const urlOracle = process.env.ORACLE_URL ?? ''
-const oracleEmLoopback = /^jdbc:oracle:thin:@(\/\/)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?[/:]/.test(urlOracle)
-if (process.env.E2E_ORACLE_DESCARTAVEL !== 'sim' || !oracleEmLoopback) {
+// Um único host e um único serviço: uma lista de endereços ou uma descrição TNS poderia incluir um host remoto.
+const oracleEmLoopback = /^jdbc:oracle:thin:@\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/[\w.]+$/.test(urlOracle)
+// Estas entradas vencem o application.properties e as variáveis que o webServer define:
+// qualquer uma delas poderia trocar o datasource depois da guarda.
+const trocamDatasource = [
+  'SPRING_APPLICATION_JSON',
+  'SPRING_CONFIG_LOCATION',
+  'SPRING_CONFIG_ADDITIONAL_LOCATION',
+  'SPRING_CONFIG_NAME',
+  'JAVA_TOOL_OPTIONS',
+  'JDK_JAVA_OPTIONS',
+  '_JAVA_OPTIONS',
+  'MAVEN_OPTS',
+  'MAVEN_ARGS',
+].filter((nome) => process.env[nome])
+if (process.env.SPRING_DATASOURCE_URL && process.env.SPRING_DATASOURCE_URL !== urlOracle) {
+  trocamDatasource.push('SPRING_DATASOURCE_URL')
+}
+if (process.env.E2E_ORACLE_DESCARTAVEL !== 'sim' || !oracleEmLoopback || trocamDatasource.length > 0) {
   throw new Error(
-    'Os E2E recusam rodar: defina ORACLE_URL apontando para localhost e E2E_ORACLE_DESCARTAVEL=sim, ' +
-      'confirmando que esse Oracle é descartável (veja e2e/README.md).',
+    'Os E2E recusam rodar: defina ORACLE_URL (jdbc:oracle:thin:@//localhost:porta/servico) e ' +
+      'E2E_ORACLE_DESCARTAVEL=sim, confirmando que esse Oracle é descartável (veja e2e/README.md)' +
+      (trocamDatasource.length > 0 ? `, e remova do ambiente: ${trocamDatasource.join(', ')}` : '') +
+      '.',
   )
 }
 
@@ -58,7 +77,13 @@ export default defineConfig({
       cwd: '../backend',
       // O perfil dev carrega os usuários sintéticos num banco vazio. ORACLE_URL, ORACLE_USER e
       // ORACLE_PASSWORD vêm do ambiente de quem roda; a API não escuta fora desta máquina.
-      env: { SERVER_PORT: portaApi, SERVER_ADDRESS: '127.0.0.1', SPRING_PROFILES_ACTIVE: 'dev' },
+      env: {
+        SERVER_PORT: portaApi,
+        SERVER_ADDRESS: '127.0.0.1',
+        SPRING_PROFILES_ACTIVE: 'dev',
+        // Fixa o datasource no destino validado acima, em vez do que o ambiente herdado trouxer.
+        SPRING_DATASOURCE_URL: urlOracle,
+      },
       url: `http://127.0.0.1:${portaApi}/api/categorias`,
       timeout: 180_000,
       reuseExistingServer: false,
