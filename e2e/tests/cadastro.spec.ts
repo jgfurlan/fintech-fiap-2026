@@ -1,7 +1,7 @@
 // Intenção (login seguro, Quadro 5): cadastro com a regra de senha da Fase 2 (6+ caracteres, letras e
 // números) e sem CPF nem telefone; a pessoa entra logo depois, e a senha nunca fica no navegador.
 import { expect, test } from '@playwright/test'
-import { cadastrar, SENHA_BOA } from './apoio'
+import { cadastrar, novoUsuario, SENHA_BOA } from './apoio'
 
 test('cadastra, entra no painel e não guarda nada no navegador', async ({ page }) => {
   await cadastrar(page)
@@ -10,6 +10,24 @@ test('cadastra, entra no painel e não guarda nada no navegador', async ({ page 
   expect(guardado).toBe('[{},{}]')
   const cookies = await page.context().cookies()
   expect(cookies.find((c) => c.name === 'FINTECH_SESSAO')).toMatchObject({ httpOnly: true, sameSite: 'Lax' })
+})
+
+test('só a senha fraca já impede o cadastro', async ({ page }) => {
+  const usuario = novoUsuario()
+  await page.goto('/cadastro')
+  await page.getByLabel('Nome').fill(usuario.nome)
+  await page.getByLabel('E-mail').fill(usuario.email)
+  for (const fraca of ['abcdef', 'abc12']) {
+    await page.getByLabel('Senha', { exact: true }).fill(fraca)
+    await page.getByRole('button', { name: 'Criar conta' }).click()
+    await expect(page.getByLabel('Senha', { exact: true })).toBeFocused()
+    await expect(page).toHaveURL('/cadastro')
+  }
+  // Cumpre a regra da Fase 2, mas está entre as mais comuns: só o backend recusa.
+  await page.getByLabel('Senha', { exact: true }).fill('abc123')
+  await page.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(page.getByRole('alert')).toContainText('Essa senha é muito comum')
+  await expect(page).toHaveURL('/cadastro')
 })
 
 test('senha fraca, nome curto e e-mail inválido ganham mensagem e nada é criado', async ({ page }) => {
