@@ -47,6 +47,14 @@ class LoginTest extends ControllerTest {
     }
 
     @Test
+    void invalidBodyNamesEachField() throws Exception {
+        mvc.perform(json(post("/api/auth/login"), "{\"email\":\"sem-arroba\",\"senha\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.email").value("O email fornecido é inválido"))
+                .andExpect(jsonPath("$.errors.senha").value("A senha é obrigatória"));
+    }
+
+    @Test
     void fifthFailureLocksTheEmailEvenForTheRightPasswordUntilTheWindowEnds() throws Exception {
         usuarios.save(Dados.usuario("bloqueio@example.org"));
         for (int i = 0; i < 5; i++) {

@@ -11,7 +11,7 @@ The pre-migration code is kept at the `v0-fastapi` tag.
 | 1 | Grand Finale base | — | ✅ Complete |
 | 2 | Backend on Oracle | 1 | ✅ Complete |
 | 3 | Frontend in TypeScript and Tailwind | 1 | ✅ Complete |
-| 4 | Secure login | 2, 3 | Open |
+| 4 | Secure login | 2, 3 | ✅ Complete |
 | 5 | Course feature set ("Quadro 5") | 4 | Open |
 | 6 | FIAP delivery | 5 | Open |
 

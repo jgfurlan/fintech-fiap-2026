@@ -113,6 +113,40 @@ class SenhaTest extends ControllerTest {
     }
 
     @Test
+    void resettingAnotherAccountWithASessionOpenDoesNotSignInAsThatAccount(CapturedOutput log) throws Exception {
+        Usuario a = usuarios.save(Dados.usuario("conta.a@example.org"));
+        usuarios.save(Dados.usuario("conta.b@example.org"));
+        MockHttpSession sessaoDeA = entrar(a);
+        mvc.perform(json(post("/api/auth/senha/relembrar"), "{\"email\":\"conta.b@example.org\"}"))
+                .andExpect(status().isAccepted());
+        String token = tokenDoLog(log);
+
+        var resposta = mvc.perform(json(post("/api/auth/senha/redefinir").session(sessaoDeA), redefinir(token, "nova2027")))
+                .andExpect(status().isNoContent()).andReturn();
+
+        assertThat(resposta.getRequest().getSession(false)).isNull();
+        mvc.perform(get("/api/me").session(sessaoDeA)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void resettingThePasswordLiftsTheLoginLockout(CapturedOutput log) throws Exception {
+        usuarios.save(Dados.usuario("travada@example.org"));
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(json(post("/api/auth/login"), login("travada@example.org", "errada" + i)))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(json(post("/api/auth/login"), login("travada@example.org", Dados.SENHA)))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(json(post("/api/auth/senha/relembrar"), "{\"email\":\"travada@example.org\"}"))
+                .andExpect(status().isAccepted());
+
+        mvc.perform(json(post("/api/auth/senha/redefinir"), redefinir(tokenDoLog(log), "nova2027")))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(json(post("/api/auth/login"), login("travada@example.org", "nova2027"))).andExpect(status().isOk());
+    }
+
+    @Test
     void theLinkWorksOnceAndEndsOpenSessions(CapturedOutput log) throws Exception {
         Usuario marina = usuarios.save(Dados.usuario("esqueceu@example.org"));
         MockHttpSession aberta = entrar(marina);

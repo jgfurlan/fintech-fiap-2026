@@ -62,7 +62,7 @@ public class AuthController {
     @PostMapping("/senha/redefinir")
     public ResponseEntity<Void> redefinir(@Valid @RequestBody RedefinirSenhaDTO dto, HttpServletRequest pedido) {
         Long usuarioId = redefinicao.redefinir(dto);
-        sessao.encerrarOutrasSessoes(pedido, usuarioId);
+        sessao.encerrarTodasAsSessoes(pedido, usuarioId);
         return ResponseEntity.noContent().build();
     }
 }

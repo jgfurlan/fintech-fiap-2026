@@ -1,7 +1,7 @@
 // Intenção (pedido do front novo): rotas protegidas, login sem botões de acesso rápido com senha,
 // formulário com mensagens acessíveis.
-import { expect, test, type APIRequestContext } from '@playwright/test'
-import { ADMIN, COMO_O_FRONT, entrar, novoUsuario } from './apoio'
+import { expect, test } from '@playwright/test'
+import { ADMIN, COMO_O_FRONT, criarContaPelaApi, entrar, novoUsuario } from './apoio'
 
 test('rota protegida pede login e volta para a página pedida; sair encerra', async ({ page }) => {
   await page.goto('/transacoes')
@@ -15,6 +15,22 @@ test('rota protegida pede login e volta para a página pedida; sair encerra', as
   await expect(page).toHaveURL('/login')
   await page.goto('/')
   await expect(page).toHaveURL('/login')
+  await page.goBack()
+  await expect(page).toHaveURL('/login')
+  await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0)
+})
+
+test('se o servidor não confirma o sair, a tela avisa e deixa tentar de novo', async ({ page }) => {
+  await entrar(page)
+  await page.route('**/api/auth/logout', (rota) => rota.abort())
+  await page.getByRole('button', { name: 'Sair' }).click()
+  await expect(page).toHaveURL('/login')
+  await expect(page.getByRole('alert')).toContainText('Não foi possível encerrar sua sessão')
+  await page.unroute('**/api/auth/logout')
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.reload()
+  await expect(page).toHaveURL('/login')
 })
 
 test('campos vazios ganham mensagem e o foco vai para o primeiro', async ({ page }) => {
@@ -25,19 +41,8 @@ test('campos vazios ganham mensagem e o foco vai para o primeiro', async ({ page
   await expect(page.getByLabel('Senha', { exact: true })).toHaveAccessibleDescription('Informe sua senha.')
 })
 
-// Cada rodada usa uma conta própria: o limite de tentativas é por e-mail e acumularia falhas no admin.
-async function contaSemSessao(request: APIRequestContext) {
-  const usuario = novoUsuario()
-  const resposta = await request.post('/api/auth/cadastro', {
-    headers: COMO_O_FRONT,
-    data: { nome: usuario.nome, email: usuario.email, senha: usuario.senha },
-  })
-  expect(resposta.status()).toBe(201)
-  return usuario
-}
-
 test('senha errada é anunciada e não há atalho com senha na tela', async ({ page, request }) => {
-  const conta = await contaSemSessao(request)
+  const conta = await criarContaPelaApi(request)
   await page.goto('/login')
   await expect(page.getByRole('button')).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Mostrar senha' })).toBeVisible()
@@ -63,7 +68,7 @@ test('quem já entrou não vê o login de novo', async ({ page }) => {
 })
 
 test('e-mail inexistente e senha errada mostram a mesma mensagem, sem pista de qual errou', async ({ page, request }) => {
-  const conta = await contaSemSessao(request)
+  const conta = await criarContaPelaApi(request)
   await page.goto('/login')
   const mensagens: string[] = []
   for (const email of [novoUsuario().email, conta.email]) {
@@ -89,12 +94,16 @@ test('depois de sair, o cookie antigo não abre mais a API', async ({ page }) =>
   expect(resposta.status()).toBe(401)
 })
 
-test('o cookie de sessão muda a cada login', async ({ page }) => {
+test('o cookie de sessão muda a cada login, mesmo com a sessão anterior ainda aberta', async ({ page }) => {
   await entrar(page)
   const primeiro = (await page.context().cookies()).find((c) => c.name === 'FINTECH_SESSAO')?.value
-  await page.getByRole('button', { name: 'Sair' }).click()
-  await entrar(page)
+  const resposta = await page.request.post('/api/auth/login', {
+    headers: COMO_O_FRONT,
+    data: { email: ADMIN.email, senha: ADMIN.senha },
+  })
+  expect(resposta.status()).toBe(200)
   const segundo = (await page.context().cookies()).find((c) => c.name === 'FINTECH_SESSAO')?.value
   expect(primeiro).toBeTruthy()
+  expect(segundo).toBeTruthy()
   expect(segundo).not.toBe(primeiro)
 })

@@ -103,7 +103,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleHttpMessageNotReadable(ex, headers, status, request);
     }
 
-    // A mensagem do Oracle pode trazer valores das colunas (e-mail, CPF): de um erro
+    // A mensagem do Oracle pode trazer valores das colunas (como o e-mail): de um erro
     // de banco vão para o log só o código e a pilha.
     private static void registrar(String contexto, Exception ex, WebRequest request) {
         Throwable registro = ex;

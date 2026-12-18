@@ -122,7 +122,7 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
 - O Hibernate só confere o schema (`ddl-auto=validate`); ele não cria nem altera nada.
 - As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1 uma vez, rode o script de dados se quiser, e defina as três variáveis.
-- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. Um banco criado antes do login seguro precisa do [V2](backend/db/V2__cadastro_sem_cpf.sql) (CPF opcional); no Docker local, `docker compose down -v` e subir de novo já aplica.
+- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. O Docker local aplica o [V2](backend/db/V2__cadastro_sem_cpf.sql) sozinho: ele torna o CPF opcional e troca por um valor inutilizável toda senha que não seja um hash `v1$`. Num banco antigo, as contas existentes não entram mais; a pessoa recupera o acesso por "Esqueci minha senha" (o link sai no log) ou você recria o banco local com `docker compose down -v`.
 
 ## API
 
@@ -130,7 +130,7 @@ Com o backend no ar, a API responde em `http://localhost:8080/api`. Só a origem
 
 | Rota | Login | O que faz |
 |---|---|---|
-| `POST /api/auth/cadastro` | não | cria a conta (nome, e-mail, senha e confirmação) |
+| `POST /api/auth/cadastro` | não | cria a conta (nome, e-mail e senha) e já abre a sessão |
 | `POST /api/auth/login` | não | abre a sessão |
 | `POST /api/auth/logout` | sim | encerra a sessão |
 | `POST /api/auth/senha/relembrar` | não | pede o link de nova senha (sempre `202`) |
@@ -146,7 +146,7 @@ Se o backend estiver fora do ar, o frontend mostra o erro na tela.
 
 ## Segurança
 
-Segue o OWASP ASVS 5.0 nível 1 (autenticação e sessão) e o art. 46 da LGPD, só com o que o curso permite: sem Spring Security.
+Segue o OWASP ASVS 5.0 nível 1 (autenticação e sessão) e o art. 46 da LGPD, só com o que o curso permite: sem Spring Security. Há exceções conhecidas, listadas depois dos itens abaixo.
 
 - **Senha:** PBKDF2WithHmacSHA256 do JDK, 600.000 iterações e sal aleatório de 16 bytes, guardado como `v1$pbkdf2-sha256$600000$sal$hash`. A regra é de 6 a 128 caracteres, com letras e números.
 - **Login:** a mensagem é a mesma para e-mail inexistente e senha errada, e o tempo de resposta também. Depois de 5 falhas em 15 minutos o login do e-mail responde `429` com `Retry-After`. O limite fica em memória e zera quando o backend reinicia.
@@ -154,7 +154,14 @@ Segue o OWASP ASVS 5.0 nível 1 (autenticação e sessão) e o art. 46 da LGPD, 
 - **Acesso:** um interceptor protege `/api/**`, menos cadastro, login e relembrar/redefinir senha. Pedir o dado de outra pessoa responde `404`.
 - **CSRF:** `POST`, `PUT`, `PATCH` e `DELETE` só passam com `Content-Type: application/json` e `Origin` igual à origem do front.
 - **Relembrar senha:** não há serviço de e-mail. O backend grava o link no log (`.../redefinir-senha?token=...`), com o e-mail mascarado. O token é de uso único, vale 30 minutos e fica só em memória, por hash; um pedido novo anula o anterior. Em desenvolvimento, copie o link do terminal do backend.
+- **Senha comum:** a senha nova é recusada se estiver entre as 3000 mais comuns da lista NCSC (via SecLists, licença MIT) que já cumprem a regra do app, em `backend/src/main/resources/senhas-comuns.txt` (ASVS 6.2.4).
 - **Fora do escopo:** as categorias são um catálogo compartilhado, sem dono: qualquer pessoa logada pode editá-las. Limite de tentativas e tokens em memória não servem para mais de uma instância do backend.
+
+Exceções ao ASVS 5.0 nível 1:
+
+- **6.2.1 e 6.2.5 (tamanho e composição):** a regra da Fase 2 pedida para o trabalho exige só 6 caracteres e obriga letras e números; o ASVS pede 8 caracteres e nenhuma regra de composição.
+- **6.3.2 (conta padrão):** com o perfil `dev` o backend cria um administrador com senha publicada neste README; sem o perfil, nada é semeado. Use só na sua máquina.
+- **6.1.1 (bloqueio):** o limite é por e-mail, então uma terceira pessoa pode travar o login de outra por 15 minutos errando a senha dela de propósito. O bloqueio dura só 15 minutos, concluir a troca de senha pelo link libera o e-mail na hora, e o limite não revela se o e-mail existe.
 
 ## Verificações (as mesmas do CI)
 

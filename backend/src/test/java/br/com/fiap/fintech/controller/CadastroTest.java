@@ -27,6 +27,14 @@ class CadastroTest extends ControllerTest {
     }
 
     @Test
+    void aCommonPasswordIsRefusedWithItsOwnMessage() throws Exception {
+        mvc.perform(json(post("/api/auth/cadastro"), corpo("Rafael Lima", "rafael.comum@example.org", "abc123")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.senha").value("Essa senha é muito comum. Escolha outra."));
+        assertThat(usuarios.existsByEmail("rafael.comum@example.org")).isFalse();
+    }
+
+    @Test
     void weakPasswordsNameTheRule() throws Exception {
         for (String fraca : new String[] {"abc12", "abcdefgh", "12345678"}) {
             mvc.perform(json(post("/api/auth/cadastro"), corpo("Rafael Lima", "rafael.fraca@example.org", fraca)))

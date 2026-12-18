@@ -1,7 +1,7 @@
 // Intenção (login seguro, Quadro 5): ver e alterar os dados do próprio cadastro; a tela só mostra
 // e grava os dados de quem entrou.
 import { expect, test } from '@playwright/test'
-import { abrirPagina, cadastrar } from './apoio'
+import { abrirPagina, cadastrar, entrar } from './apoio'
 
 test('mostra e altera nome e e-mail de quem entrou', async ({ page }) => {
   const usuario = await cadastrar(page)
@@ -26,8 +26,18 @@ test('dado inválido fica sem gravar e ganha mensagem no campo', async ({ page }
   await expect(page.getByLabel('E-mail')).toHaveAccessibleDescription('Informe um e-mail válido, como nome@exemplo.com.')
 })
 
-test('falha na leitura da sessão volta para o login', async ({ page }) => {
+test('falha na leitura da sessão mostra o erro e deixa tentar de novo', async ({ page }) => {
+  await entrar(page)
   await page.route('**/api/me', (rota) => rota.abort())
+  await page.reload()
+  await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
+  await expect(page).not.toHaveURL('/login')
+  await page.unroute('**/api/me')
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible()
+})
+
+test('sem sessão, abrir uma página protegida leva ao login', async ({ page }) => {
   await page.goto('/perfil')
   await expect(page).toHaveURL('/login')
 })

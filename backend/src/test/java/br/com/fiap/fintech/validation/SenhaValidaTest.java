@@ -6,7 +6,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Pedido: regra de senha da Fase 2, 6+ caracteres com letras e números, em Bean Validation. */
+/** Pedido: regra de senha da Fase 2 (6+ com letras e números) e ASVS 5.0 6.2.4 (sem senhas comuns), em Bean Validation. */
 class SenhaValidaTest {
 
     private final SenhaValidaValidator validador = new SenhaValidaValidator();
@@ -18,9 +18,15 @@ class SenhaValidaTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"abc123", "senha2026", "Ação2026", "a1b2c3d4e5f6"})
+    @ValueSource(strings = {"abc123x9", "senha2026", "Ação2026", "a1b2c3d4e5f6"})
     void acceptsSixOrMoreWithLettersAndDigits(String senha) {
         assertThat(validador.isValid(senha, null)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc123", "Password1", "ABC123", "1q2w3e4r"})
+    void refusesCommonPasswordsEvenInOtherCase(String senha) {
+        assertThat(validador.isValid(senha, null)).isFalse();
     }
 
     @Test

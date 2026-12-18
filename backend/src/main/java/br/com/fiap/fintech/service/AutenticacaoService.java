@@ -33,11 +33,17 @@ public class AutenticacaoService {
         this.limite = new LimiteDeTentativas(maximoDeTentativas, janela, relogio);
     }
 
+    /** Devolve o acesso a quem provou ser dono da conta por outro caminho, como o link de nova senha. */
+    public void liberar(String email) {
+        limite.limpar(email);
+    }
+
     @Transactional(readOnly = true)
     public Usuario autenticar(LoginRequestDTO dto) {
         String email = UsuarioService.normalizarEmail(dto.email());
-        // Durante o bloqueio nem a senha certa entra: o atacante não descobre o acerto pelo limite.
-        limite.bloqueioRestante(email).ifPresent(espera -> {
+        // A tentativa é contada antes da conferência, então pedidos paralelos não furam o limite. Durante o
+        // bloqueio nem a senha certa entra: o atacante não descobre o acerto pelo limite.
+        limite.reservar(email).ifPresent(espera -> {
             throw new TentativasExcedidasException(espera);
         });
         Optional<Usuario> usuario = usuarioRepository.findByEmail(email);
@@ -49,7 +55,6 @@ public class AutenticacaoService {
             confere = false;
         }
         if (!confere) {
-            limite.registrarFalha(email);
             throw new CredenciaisInvalidasException(MENSAGEM);
         }
         limite.limpar(email);

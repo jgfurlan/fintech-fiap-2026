@@ -1,7 +1,7 @@
 // Intenção (Quadro 5): relembrar senha com token de uso único de 30 min, cujo link sai no log do
 // backend (não há serviço de e-mail); e-mail desconhecido recebe a mesma resposta.
 import { expect, test } from '@playwright/test'
-import { cadastrar, linkDoLog, tamanhoDoLog } from './apoio'
+import { cadastrar, criarContaPelaApi, entrar, linkDoLog, tamanhoDoLog } from './apoio'
 
 const NOVA = 'nova2027'
 
@@ -54,4 +54,24 @@ test('link sem token ou adulterado é recusado', async ({ page }) => {
   await page.getByLabel('Repita a nova senha', { exact: true }).fill(NOVA)
   await page.getByRole('button', { name: 'Salvar nova senha' }).click()
   await expect(page.getByRole('alert')).toContainText('O link é inválido ou expirou.')
+})
+
+test('redefinir a senha de outra conta com uma sessão aberta não entra nessa conta', async ({ page, request }) => {
+  const outra = await criarContaPelaApi(request)
+  await cadastrar(page)
+  const inicio = tamanhoDoLog()
+  await pedirLink(page, outra.email)
+  const link = linkDoLog(inicio)
+  expect(link, 'link no log do backend').toBeTruthy()
+
+  await page.goto(link!)
+  await page.getByLabel('Nova senha', { exact: true }).fill(NOVA)
+  await page.getByLabel('Repita a nova senha', { exact: true }).fill(NOVA)
+  await page.getByRole('button', { name: 'Salvar nova senha' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Senha alterada.' })).toBeVisible()
+
+  expect((await page.request.get('/api/me')).status()).toBe(401)
+  await page.goto('/')
+  await expect(page).toHaveURL('/login')
+  await entrar(page, { ...outra, senha: NOVA })
 })

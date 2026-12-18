@@ -74,17 +74,20 @@ public class UsuarioService {
     @Transactional
     public void alterarSenha(Long usuarioId, AlterarSenhaDTO dto) {
         String chave = usuarioId.toString();
-        limiteDaSenhaAtual.bloqueioRestante(chave).ifPresent(espera -> {
+        limiteDaSenhaAtual.reservar(chave).ifPresent(espera -> {
             throw new TentativasExcedidasException(espera);
         });
         Usuario usuario = buscar(usuarioId);
         if (!senhaHash.confere(dto.senhaAtual(), usuario.getSenha())) {
-            limiteDaSenhaAtual.registrarFalha(chave);
             throw new CredenciaisInvalidasException("A senha atual está incorreta.");
         }
         limiteDaSenhaAtual.limpar(chave);
         usuario.setSenha(senhaHash.gerar(dto.novaSenha()));
         usuarioRepository.save(usuario);
+    }
+
+    public void liberarSenhaAtual(Long usuarioId) {
+        limiteDaSenhaAtual.limpar(usuarioId.toString());
     }
 
     private Usuario buscar(Long usuarioId) {

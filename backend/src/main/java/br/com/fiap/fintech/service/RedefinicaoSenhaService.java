@@ -42,18 +42,23 @@ public class RedefinicaoSenhaService {
 
     private final UsuarioRepository usuarioRepository;
     private final SenhaHash senhaHash;
+    private final AutenticacaoService autenticacaoService;
+    private final UsuarioService usuarioService;
     private final Clock relogio;
     private final String origemDoFront;
     private final LimiteDeTentativas limiteDePedidos;
     private final SecureRandom aleatorio = new SecureRandom();
     private final ConcurrentHashMap<String, Pendente> pendentes = new ConcurrentHashMap<>();
 
-    public RedefinicaoSenhaService(UsuarioRepository usuarioRepository, SenhaHash senhaHash, Clock relogio,
+    public RedefinicaoSenhaService(UsuarioRepository usuarioRepository, SenhaHash senhaHash,
+            AutenticacaoService autenticacaoService, UsuarioService usuarioService, Clock relogio,
             @Value("${fintech.origem-do-front}") String origemDoFront,
             @Value("${fintech.limite.tentativas:5}") int maximoDePedidos,
             @Value("${fintech.limite.janela:15m}") Duration janela) {
         this.usuarioRepository = usuarioRepository;
         this.senhaHash = senhaHash;
+        this.autenticacaoService = autenticacaoService;
+        this.usuarioService = usuarioService;
         this.relogio = relogio;
         this.origemDoFront = origemDoFront;
         this.limiteDePedidos = new LimiteDeTentativas(maximoDePedidos, janela, relogio);
@@ -63,10 +68,9 @@ public class RedefinicaoSenhaService {
     @Transactional(readOnly = true)
     public void solicitar(String emailInformado) {
         String email = UsuarioService.normalizarEmail(emailInformado);
-        if (limiteDePedidos.bloqueioRestante(email).isPresent()) {
+        if (limiteDePedidos.reservar(email).isPresent()) {
             return;
         }
-        limiteDePedidos.registrarFalha(email);
         Optional<Usuario> usuario = usuarioRepository.findByEmail(email);
         if (usuario.isEmpty()) {
             return;
@@ -93,6 +97,9 @@ public class RedefinicaoSenhaService {
                 .orElseThrow(() -> new BusinessException(LINK_INVALIDO));
         usuario.setSenha(senhaHash.gerar(dto.novaSenha()));
         usuarioRepository.save(usuario);
+        // Quem esqueceu a senha costuma já ter errado a antiga; o link prova a posse da conta.
+        autenticacaoService.liberar(usuario.getEmail());
+        usuarioService.liberarSenhaAtual(usuario.getId());
         return usuario.getId();
     }
 

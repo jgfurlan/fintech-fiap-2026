@@ -3,8 +3,8 @@
 # se a primeira subida for interrompida depois de o banco estar preparado, a imagem não repete os scripts de initdb.d
 # nem a criação do usuário.
 # Sem exit: num bind mount sem bit de execução a imagem faz source deste arquivo.
-# O V1 não apaga nada; numa retomada, o que já existe falha e é ignorado, e a
-# conferência no fim, por nome e tipo de cada objeto do V1, decide se ficou completo.
+# O V1 e o V2 não apagam tabelas; numa retomada, o que já existe falha e é ignorado, e a
+# conferência no fim, por nome e tipo de cada objeto do V1 e pelo CPF opcional do V2, decide se ficou completo.
 # As senhas entram pelo CONNECT no heredoc para não aparecer na lista de processos.
 [ -f /opt/oracle/oradata/.fintech-schema-v2 ] || sqlplus -s -L /nolog <<SQL && touch /opt/oracle/oradata/.fintech-schema-v2 || echo "schema incompleto: o banco segue no ar, sem ficar healthy, para o conserto"
 WHENEVER SQLERROR EXIT FAILURE

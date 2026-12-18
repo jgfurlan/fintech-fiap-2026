@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { readFileSync } from 'node:fs'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 // Usuários sintéticos criados pelo seed do backend. O admin tem as transações de exemplo.
 export const ADMIN = { email: 'admin@fintech.com', senha: 'admin123', nome: 'Administrador Fintech' }
@@ -48,7 +48,7 @@ export async function entrar(page: Page, usuario = ADMIN) {
   await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible()
 }
 
-/** Navega pelo menu: a sessão fica na aba, como para o usuário. */
+/** Navega pelo menu, sem recarregar a página, como a pessoa faz. */
 export async function abrirPagina(page: Page, nome: 'Início' | 'Transações' | 'Categorias' | 'Perfil') {
   const menu = page.getByRole('button', { name: 'Menu' })
   if (await menu.isVisible()) await menu.click()
@@ -86,4 +86,15 @@ export async function tabularAte(page: Page, alvo: Locator, tecla: 'Tab' | 'Shif
     if (await alvo.evaluate((elemento) => elemento === document.activeElement)) return
   }
   await expect(alvo).toBeFocused()
+}
+
+// Cada rodada usa uma conta própria: o limite de tentativas é por e-mail e acumularia falhas no admin.
+export async function criarContaPelaApi(request: APIRequestContext) {
+  const usuario = novoUsuario()
+  const resposta = await request.post('/api/auth/cadastro', {
+    headers: COMO_O_FRONT,
+    data: { nome: usuario.nome, email: usuario.email, senha: usuario.senha },
+  })
+  expect(resposta.status()).toBe(201)
+  return usuario
 }

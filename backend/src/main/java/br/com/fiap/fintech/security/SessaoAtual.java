@@ -62,6 +62,15 @@ public class SessaoAtual {
         }
     }
 
+    /**
+     * Depois de redefinir a senha por link: todas as sessões do usuário deixam de valer e a do pedido,
+     * qualquer que seja o dono, é encerrada. Quem redefine ainda precisa entrar com a senha nova.
+     */
+    public void encerrarTodasAsSessoes(HttpServletRequest pedido, Long usuarioId) {
+        geracoes.computeIfAbsent(usuarioId, id -> new AtomicLong()).incrementAndGet();
+        encerrar(pedido);
+    }
+
     /** O usuário da sessão do pedido, se ela existe e ainda vale. */
     public Optional<Long> usuarioId(HttpServletRequest pedido) {
         HttpSession sessao = pedido.getSession(false);

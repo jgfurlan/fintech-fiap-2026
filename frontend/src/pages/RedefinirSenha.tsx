@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useSessao } from '../auth/context'
 import { Confirmacao, Falha } from '../components/Aviso'
 import CampoSenha from '../components/CampoSenha'
 import TelaPublica from '../components/TelaPublica'
@@ -9,6 +10,7 @@ import { REGRA_DA_SENHA, senhaValida } from '../utils/senha'
 
 export default function RedefinirSenha() {
   const [params] = useSearchParams()
+  const { definirUsuario } = useSessao()
   const token = params.get('token') ?? ''
   const [novaSenha, setNovaSenha] = useState('')
   const [confirmacao, setConfirmacao] = useState('')
@@ -21,6 +23,8 @@ export default function RedefinirSenha() {
     }),
     async () => {
       await api.redefinirSenha({ token, novaSenha, confirmacao })
+      // O servidor encerra a sessão do navegador ao redefinir; a tela não pode seguir mostrando a conta antiga.
+      definirUsuario(null)
       setFeito(true)
     },
   )

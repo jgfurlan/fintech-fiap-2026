@@ -30,9 +30,13 @@ class TransacaoControllerTest extends ControllerTest {
     }
 
     private String corpo(String valor) {
+        return corpo(valor, categoria.getId());
+    }
+
+    private String corpo(String valor, Long categoriaId) {
         return """
                 {"descricao":"Consulta médica","valor":%s,"data":"2026-12-10","tipo":"DESPESA",
-                 "categoriaId":%d}""".formatted(valor, categoria.getId());
+                 "categoriaId":%d}""".formatted(valor, categoriaId);
     }
 
     private Long despesa() {
@@ -113,7 +117,7 @@ class TransacaoControllerTest extends ControllerTest {
         executar(get("/api/me/transacoes/{id}", 999_999_999L)).andExpect(status().isNotFound());
         executar(mudanca(delete("/api/me/transacoes/{id}", 999_999_999L))).andExpect(status().isNotFound());
         executar(json(put("/api/me/transacoes/{id}", 999_999_999L), corpo("10.00"))).andExpect(status().isNotFound());
-        executar(json(post("/api/me/transacoes"), corpo("10.00").replace(categoria.getId().toString(), "999999999")))
+        executar(json(post("/api/me/transacoes"), corpo("10.00", 999_999_999L)))
                 .andExpect(status().isNotFound());
     }
 }
