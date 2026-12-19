@@ -12,7 +12,7 @@ The pre-migration code is kept at the `v0-fastapi` tag.
 | 2 | Backend on Oracle | 1 | ✅ Complete |
 | 3 | Frontend in TypeScript and Tailwind | 1 | ✅ Complete |
 | 4 | Secure login | 2, 3 | ✅ Complete |
-| 5 | Course feature set ("Quadro 5") | 4 | Open |
+| 5 | Course feature set ("Quadro 5") | 4 | ✅ Complete |
 | 6 | FIAP delivery | 5 | Open |
 
 Parts 2 and 3 can run in parallel.
@@ -44,14 +44,14 @@ Spring Boot backend (`backend/`) and React + Vite frontend (`frontend/`) replace
 - WCAG 2.2 AA, responsive, Chrome, Firefox and Edge
 - Playwright tests in `e2e/`, outside the delivery ZIP
 
-## 4. Secure login
+## 4. Secure login ✅
 
 - PBKDF2-HMAC-SHA256 from the JDK (600,000 iterations); one message for any login failure; attempt limit
 - Session in an `HttpOnly`, `SameSite=Lax` cookie, with a new id at login
 - Data always comes from the session user (`/api/me/...`); the user list is removed
 - Sign-up, edit data, change password, password reset (30-minute token written to the log) and sign-out
 
-## 5. Course feature set
+## 5. Course feature set ✅
 
 - Profile (name, birth date, gender, e-mail; no CPF or phone)
 - Income and expenses (with time and preset category), investments, goals and the monthly panel

@@ -1,6 +1,9 @@
 package br.com.fiap.fintech;
 
 import br.com.fiap.fintech.domain.model.Categoria;
+import br.com.fiap.fintech.domain.model.Investimento;
+import br.com.fiap.fintech.domain.model.Objetivo;
+import br.com.fiap.fintech.domain.model.TipoInvestimento;
 import br.com.fiap.fintech.domain.model.TipoCategoria;
 import br.com.fiap.fintech.domain.model.TipoTransacao;
 import br.com.fiap.fintech.domain.model.Transacao;
@@ -36,7 +39,30 @@ public final class Dados {
     }
 
     public static Transacao despesa(Usuario usuario, Categoria categoria, String valor, LocalDate data) {
-        return new Transacao("Farmácia do bairro", new BigDecimal(valor), data,
-                TipoTransacao.DESPESA, usuario, categoria, null);
+        return new Transacao("Farmácia do bairro", new BigDecimal(valor), data.atTime(14, 30),
+                TipoTransacao.DESPESA, usuario, categoria);
+    }
+
+    public static Transacao receita(Usuario usuario, String valor, LocalDate data) {
+        return new Transacao("Salário de dezembro", new BigDecimal(valor), data.atStartOfDay(),
+                TipoTransacao.RECEITA, usuario, null);
+    }
+
+    public static Investimento investimento(Usuario usuario, String valor) {
+        Investimento investimento = new Investimento(usuario);
+        investimento.setTipo(TipoInvestimento.CDB);
+        investimento.setNome("CDB liquidez diária");
+        investimento.setInstituicao("Banco Exemplo");
+        investimento.setValor(new BigDecimal(valor));
+        investimento.setData(LocalDate.of(2026, 3, 10));
+        return investimento;
+    }
+
+    public static Objetivo objetivo(Usuario usuario, String valor) {
+        Objetivo objetivo = new Objetivo(usuario);
+        objetivo.setNome("Reserva de emergência");
+        objetivo.setValorNecessario(new BigDecimal(valor));
+        objetivo.setDataAlvo(LocalDate.of(2027, 12, 1));
+        return objetivo;
     }
 }

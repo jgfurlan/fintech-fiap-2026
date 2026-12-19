@@ -1,8 +1,15 @@
 import type {
   Categoria,
   DadosCategoria,
-  DadosTransacao,
-  Transacao,
+  DadosGasto,
+  DadosInvestimento,
+  DadosObjetivo,
+  DadosReceita,
+  Gasto,
+  Genero,
+  Investimento,
+  Objetivo,
+  Receita,
   Usuario,
 } from '../types'
 import * as formas from './formas'
@@ -66,9 +73,18 @@ async function pedir<T>(
   return corpo
 }
 
+function registros<T, D>(caminho: string, forma: formas.Forma<T>) {
+  return {
+    listar: () => pedir(formas.lista<T>(forma), caminho),
+    criar: (dados: D) => pedir(forma, caminho, 'POST', dados),
+    salvar: (id: number, dados: D) => pedir(forma, `${caminho}/${id}`, 'PUT', dados),
+    excluir: (id: number) => pedir(formas.vazio, `${caminho}/${id}`, 'DELETE'),
+  }
+}
+
 export const api = {
   eu: () => pedir(formas.usuario, '/me'),
-  atualizarPerfil: (dados: { nome: string; email: string }) => pedir(formas.usuario, '/me', 'PUT', dados),
+  atualizarPerfil: (dados: { nome: string; email: string; nascimento: string; genero: Genero }) => pedir(formas.usuario, '/me', 'PUT', dados),
   alterarSenha: (dados: { senhaAtual: string; novaSenha: string; confirmacao: string }) =>
     pedir(formas.vazio, '/me/senha', 'PUT', dados),
 
@@ -85,9 +101,9 @@ export const api = {
   salvarCategoria: (id: number, dados: DadosCategoria) => pedir(formas.categoria, `/categorias/${id}`, 'PUT', dados),
   excluirCategoria: (id: number) => pedir(formas.vazio, `/categorias/${id}`, 'DELETE'),
 
-  resumo: () => pedir(formas.resumo, '/me/resumo'),
-  transacoes: () => pedir(formas.lista<Transacao>(formas.transacao), '/me/transacoes'),
-  criarTransacao: (dados: DadosTransacao) => pedir(formas.transacao, '/me/transacoes', 'POST', dados),
-  salvarTransacao: (id: number, dados: DadosTransacao) => pedir(formas.transacao, `/me/transacoes/${id}`, 'PUT', dados),
-  excluirTransacao: (id: number) => pedir(formas.vazio, `/me/transacoes/${id}`, 'DELETE'),
+  painel: () => pedir(formas.painel, '/me/painel'),
+  receitas: registros<Receita, DadosReceita>('/me/receitas', formas.receita),
+  gastos: registros<Gasto, DadosGasto>('/me/gastos', formas.gasto),
+  investimentos: registros<Investimento, DadosInvestimento>('/me/investimentos', formas.investimento),
+  objetivos: registros<Objetivo, DadosObjetivo>('/me/objetivos', formas.objetivo),
 }

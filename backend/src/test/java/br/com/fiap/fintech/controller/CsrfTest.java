@@ -52,7 +52,7 @@ class CsrfTest extends ControllerTest {
         mvc.perform(put("/api/me").session(sessao).header(HttpHeaders.ORIGIN, "https://site-malicioso.example")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Eu\",\"email\":\"eu@example.org\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/me/transacoes/1").session(sessao).header(HttpHeaders.ORIGIN, FRONT))
+        mvc.perform(delete("/api/me/gastos/1").session(sessao).header(HttpHeaders.ORIGIN, FRONT))
                 .andExpect(status().isUnsupportedMediaType());
         mvc.perform(post("/api/auth/logout").session(sessao).header(HttpHeaders.ORIGIN, "https://site-malicioso.example")
                         .contentType(MediaType.APPLICATION_JSON))

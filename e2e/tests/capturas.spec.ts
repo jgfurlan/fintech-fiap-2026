@@ -24,13 +24,16 @@ for (const [nome, viewport] of [
     await foto('nao-existe')
 
     await entrar(page)
-    await page.getByRole('region', { name: 'Transações recentes' }).waitFor()
+    await page.getByRole('region', { name: 'Último gasto' }).waitFor()
     await foto('painel')
-    await abrirPagina(page, 'Transações')
-    await page.getByRole('row').nth(1).waitFor()
-    await foto('transacoes')
-    await page.getByRole('button', { name: 'Nova transação' }).click()
-    await page.getByRole('button', { name: 'Criar transação' }).click()
+    for (const tela of ['Receitas', 'Gastos', 'Investimentos', 'Objetivos'] as const) {
+      await abrirPagina(page, tela)
+      await page.getByRole('region', { name: `Lista de ${tela.toLowerCase()}` }).getByRole('listitem').first().waitFor()
+      await foto(tela.toLowerCase())
+    }
+    await abrirPagina(page, 'Gastos')
+    await page.getByRole('button', { name: 'Novo gasto' }).click()
+    await page.getByRole('button', { name: 'Criar gasto' }).click()
     // Com o diálogo aberto, só a janela: o fundo escurecido não passa dela.
     await foto('formulario', false)
     await page.keyboard.press('Escape')

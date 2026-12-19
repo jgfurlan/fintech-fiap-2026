@@ -3,6 +3,7 @@ package br.com.fiap.fintech.repository;
 import br.com.fiap.fintech.Dados;
 import br.com.fiap.fintech.domain.model.Categoria;
 import br.com.fiap.fintech.domain.model.TipoCategoria;
+import br.com.fiap.fintech.domain.model.TipoTransacao;
 import br.com.fiap.fintech.domain.model.Transacao;
 import br.com.fiap.fintech.domain.model.Usuario;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,10 @@ class OracleRepositoryTest {
     private CategoriaRepository categorias;
     @Autowired
     private TransacaoRepository transacoes;
+    @Autowired
+    private InvestimentoRepository investimentos;
+    @Autowired
+    private ObjetivoRepository objetivos;
 
     @Test
     void transactionsOfAUserComeNewestFirstWithAllMoneyDigits() {
@@ -45,7 +50,7 @@ class OracleRepositoryTest {
         em.flush();
         em.clear();
 
-        assertThat(transacoes.findByUsuarioIdOrderByDataDesc(usuario.getId()))
+        assertThat(transacoes.findByUsuarioIdAndTipoOrderByDataDescIdDesc(usuario.getId(), TipoTransacao.DESPESA))
                 .extracting(Transacao::getValor)
                 .containsExactly(new BigDecimal("15.00"), new BigDecimal("9999999999999.99"));
     }
@@ -63,21 +68,45 @@ class OracleRepositoryTest {
     void moneyColumnsAreNumber15With2Decimals() {
         List<Object[]> colunas = em.getEntityManager().createNativeQuery("""
                 SELECT column_name, data_precision, data_scale FROM user_tab_columns
-                WHERE table_name IN ('T_FIN_CATEGORIA', 'T_FIN_TRANSACAO') AND column_name LIKE 'VL\\_%' ESCAPE '\\'
+                WHERE table_name LIKE 'T\\_FIN\\_%' ESCAPE '\\' AND column_name LIKE 'VL\\_%' ESCAPE '\\'
                 ORDER BY column_name""").getResultList();
 
         assertThat(colunas)
                 .extracting(c -> c[0] + " " + c[1] + "," + c[2])
-                .containsExactly("VL_LIMITE_MENSAL 15,2", "VL_TRANSACAO 15,2");
+                .containsExactly("VL_INVESTIMENTO 15,2", "VL_LIMITE_MENSAL 15,2", "VL_NECESSARIO 15,2",
+                        "VL_TRANSACAO 15,2");
     }
 
     @Test
-    void bothForeignKeysAreIndexed() {
-        List<Object> primeirasColunas = em.getEntityManager().createNativeQuery("""
-                SELECT column_name FROM user_ind_columns
-                WHERE table_name = 'T_FIN_TRANSACAO' AND column_position = 1""").getResultList();
+    void everyForeignKeyIsIndexed() {
+        List<Object> indexadas = em.getEntityManager().createNativeQuery("""
+                SELECT table_name || '.' || column_name FROM user_ind_columns
+                WHERE table_name LIKE 'T\\_FIN\\_%' ESCAPE '\\' AND column_position = 1""").getResultList();
 
-        assertThat(primeirasColunas).contains("ID_USUARIO", "ID_CATEGORIA");
+        assertThat(indexadas).contains("T_FIN_TRANSACAO.ID_USUARIO", "T_FIN_TRANSACAO.ID_CATEGORIA",
+                "T_FIN_INVESTIMENTO.ID_USUARIO", "T_FIN_OBJETIVO.ID_USUARIO");
+    }
+
+    // Pedido (Quadro 5): o gasto guarda data e hora, e CPF e telefone deixam de existir.
+    @Test
+    void expensesKeepTheTimeAndTheUserTableHasNoCpfOrPhone() {
+        List<Object> colunas = em.getEntityManager().createNativeQuery("""
+                SELECT table_name || '.' || column_name || ' ' || data_type FROM user_tab_columns
+                WHERE (table_name = 'T_FIN_TRANSACAO' AND column_name = 'DT_TRANSACAO')
+                   OR (table_name = 'T_FIN_USUARIO' AND column_name IN ('NR_CPF', 'NR_TELEFONE'))""").getResultList();
+
+        assertThat(colunas).containsExactly("T_FIN_TRANSACAO.DT_TRANSACAO TIMESTAMP(0)");
+    }
+
+    // Pedido (Quadro 5): a receita não tem categoria; o banco recusa uma que traga.
+    @Test
+    void anIncomeWithACategoryIsRefusedByTheDatabase() {
+        Usuario usuario = usuarios.save(Dados.usuario());
+        Categoria categoria = categorias.save(Dados.categoria());
+        Transacao receita = new Transacao("Bônus", new BigDecimal("100.00"), LocalDate.of(2026, 12, 1).atStartOfDay(),
+                TipoTransacao.RECEITA, usuario, categoria);
+
+        assertThatThrownBy(() -> transacoes.saveAndFlush(receita)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -91,10 +120,12 @@ class OracleRepositoryTest {
     }
 
     @Test
-    void deletingAUserDeletesTheirTransactions() {
+    void deletingAUserDeletesEverythingTheyRecorded() {
         Usuario usuario = usuarios.save(Dados.usuario());
         Categoria categoria = categorias.save(Dados.categoria());
         Long id = transacoes.save(Dados.despesa(usuario, categoria, "86.90", LocalDate.of(2026, 12, 1))).getId();
+        Long investimento = investimentos.save(Dados.investimento(usuario, "1000.00")).getId();
+        Long objetivo = objetivos.save(Dados.objetivo(usuario, "18000.00")).getId();
         em.flush();
         em.clear();
 
@@ -103,5 +134,7 @@ class OracleRepositoryTest {
         em.clear();
 
         assertThat(transacoes.findById(id)).isEmpty();
+        assertThat(investimentos.findById(investimento)).isEmpty();
+        assertThat(objetivos.findById(objetivo)).isEmpty();
     }
 }

@@ -10,7 +10,7 @@
 | 2 | Backend on Oracle | ✅ Complete |
 | 3 | Frontend in TypeScript and Tailwind | ✅ Complete |
 | 4 | Secure login | ✅ Complete |
-| 5 | Course feature set | Open |
+| 5 | Course feature set | ✅ Complete |
 | 6 | FIAP delivery | Open |
 
 ## Current Stack
@@ -20,7 +20,7 @@
 - CI: GitHub Actions on pull requests; no automatic deploy
 
 ## Known Gaps (owned by later parts)
-- Shared categories have no owner: any signed-in user can edit or delete them (part 5 or 6).
+- Shared categories have no owner: any signed-in user can edit or delete them (part 6).
 - The attempt limit and the password-reset tokens live in memory: they reset when the backend restarts and do not work across several instances.
 - The password-reset link goes to the backend log because there is no e-mail service.
 - Where the password rule departs from OWASP ASVS 5.0 level 1 is listed in the README (Segurança).

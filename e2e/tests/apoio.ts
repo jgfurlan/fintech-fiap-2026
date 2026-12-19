@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { readFileSync } from 'node:fs'
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
-// Usuários sintéticos criados pelo seed do backend. O admin tem as transações de exemplo.
+// Usuários sintéticos criados pelo seed do backend. O admin tem os lançamentos de exemplo.
 export const ADMIN = { email: 'admin@fintech.com', senha: 'admin123', nome: 'Administrador Fintech' }
 export const ALUNO = { email: 'aluno@example.com', senha: 'fiap2026', nome: 'Aluno Teste' }
 
@@ -48,8 +48,24 @@ export async function entrar(page: Page, usuario = ADMIN) {
   await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible()
 }
 
+/** As linhas da lista de um cadastro, na ordem da tela. */
+export function linhas(page: Page, lista: 'receitas' | 'gastos' | 'investimentos' | 'objetivos') {
+  return page.getByRole('region', { name: `Lista de ${lista}` }).getByRole('listitem')
+}
+
+/** A data de hoje como o campo a guarda, no fuso em que os testes rodam. */
+export function hojeEmSaoPaulo() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+}
+
+/** Aceita a confirmação do navegador e exclui. */
+export async function excluir(page: Page, nome: string) {
+  page.once('dialog', (confirmacao) => void confirmacao.accept())
+  await page.getByRole('button', { name: `Excluir ${nome}` }).click()
+}
+
 /** Navega pelo menu, sem recarregar a página, como a pessoa faz. */
-export async function abrirPagina(page: Page, nome: 'Início' | 'Transações' | 'Categorias' | 'Perfil') {
+export async function abrirPagina(page: Page, nome: 'Início' | 'Receitas' | 'Gastos' | 'Investimentos' | 'Objetivos' | 'Categorias' | 'Perfil') {
   const menu = page.getByRole('button', { name: 'Menu' })
   if (await menu.isVisible()) await menu.click()
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: nome }).click()

@@ -1,5 +1,6 @@
 package br.com.fiap.fintech.dto;
 
+import br.com.fiap.fintech.domain.model.Genero;
 import br.com.fiap.fintech.domain.model.Usuario;
 
 import java.time.LocalDate;
@@ -10,9 +11,14 @@ public record UsuarioDTO(
 
         String email,
 
-        LocalDate dataCadastro) {
+        LocalDate dataCadastro,
+
+        LocalDate nascimento,
+
+        Genero genero) {
 
     public static UsuarioDTO fromEntity(Usuario u) {
-        return new UsuarioDTO(u.getNome(), u.getEmail(), u.getDataCadastro());
+        return new UsuarioDTO(u.getNome(), u.getEmail(), u.getDataCadastro(), u.getNascimento(),
+                u.getGenero());
     }
 }

@@ -6,24 +6,36 @@ import Campo from '../components/Campo'
 import CampoSenha from '../components/CampoSenha'
 import { useFormulario } from '../hooks/useFormulario'
 import { api } from '../services/api'
-import { formatarData } from '../utils/format'
+import type { Genero } from '../types'
+import { diaAnterior, formatarData, hoje } from '../utils/format'
 import { REGRA_DA_SENHA, senhaValida } from '../utils/senha'
+
+const GENEROS: Record<Genero, string> = {
+  FEMININO: 'Feminino',
+  MASCULINO: 'Masculino',
+  OUTRO: 'Outro',
+  NAO_INFORMADO: 'Prefiro não informar',
+}
 
 function DadosDaConta() {
   const usuario = useUsuario()
   const { definirUsuario } = useSessao()
   const [nome, setNome] = useState(usuario.nome)
   const [email, setEmail] = useState(usuario.email)
+  const [nascimento, setNascimento] = useState(usuario.nascimento ?? '')
+  const [genero, setGenero] = useState<Genero | ''>(usuario.genero ?? '')
   const [salvo, setSalvo] = useState('')
 
-  const { erros, falha, enviando, aoEnviar } = useFormulario<'nome' | 'email'>(
+  const { erros, falha, enviando, aoEnviar } = useFormulario<'nome' | 'nascimento' | 'genero' | 'email'>(
     () => ({
       ...(nome.trim().length < 2 && { nome: 'Informe seu nome, com pelo menos 2 letras.' }),
+      ...((!nascimento || nascimento >= hoje()) && { nascimento: 'Informe sua data de nascimento, antes de hoje.' }),
+      ...(!genero && { genero: 'Escolha uma opção.' }),
       ...(!/^\S+@\S+\.\S+$/.test(email) && { email: 'Informe um e-mail válido, como nome@exemplo.com.' }),
     }),
     async () => {
       setSalvo('')
-      definirUsuario(await api.atualizarPerfil({ nome: nome.trim(), email: email.trim() }))
+      definirUsuario(await api.atualizarPerfil({ nome: nome.trim(), email: email.trim(), nascimento, genero: genero as Genero }))
       setSalvo('Dados salvos.')
     },
   )
@@ -40,6 +52,23 @@ function DadosDaConta() {
         <Campo id="nome" rotulo="Nome" erro={erros.nome}>
           {(controle) => <input {...controle} type="text" autoComplete="name" className="control" value={nome} onChange={(e) => setNome(e.target.value)} />}
         </Campo>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo id="nascimento" rotulo="Data de nascimento" erro={erros.nascimento}>
+            {(controle) => <input {...controle} type="date" autoComplete="bday" max={diaAnterior(hoje())} className="control" value={nascimento} onChange={(e) => setNascimento(e.target.value)} />}
+          </Campo>
+          <Campo id="genero" rotulo="Gênero" erro={erros.genero}>
+            {(controle) => (
+              <select {...controle} className="control" value={genero} onChange={(e) => setGenero(e.target.value as Genero)}>
+                <option value="">Escolha uma opção</option>
+                {Object.entries(GENEROS).map(([chave, rotulo]) => (
+                  <option key={chave} value={chave}>
+                    {rotulo}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Campo>
+        </div>
         <Campo id="email" rotulo="E-mail" erro={erros.email}>
           {(controle) => <input {...controle} type="email" autoComplete="username" className="control" value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Campo>

@@ -11,7 +11,10 @@ import NaoEncontrada from './pages/NaoEncontrada'
 import Painel from './pages/Painel'
 import Perfil from './pages/Perfil'
 import RedefinirSenha from './pages/RedefinirSenha'
-import Transacoes from './pages/Transacoes'
+import Gastos from './pages/Gastos'
+import Investimentos from './pages/Investimentos'
+import Objetivos from './pages/Objetivos'
+import Receitas from './pages/Receitas'
 
 export const router = createBrowserRouter([
   {
@@ -33,7 +36,10 @@ export const router = createBrowserRouter([
                 errorElement: <Erro dentroDoLayout />,
                 children: [
                   { path: '/', element: <Painel /> },
-                  { path: '/transacoes', element: <Transacoes /> },
+                  { path: '/receitas', element: <Receitas /> },
+                  { path: '/gastos', element: <Gastos /> },
+                  { path: '/investimentos', element: <Investimentos /> },
+                  { path: '/objetivos', element: <Objetivos /> },
                   { path: '/categorias', element: <Categorias /> },
                   { path: '/perfil', element: <Perfil /> },
                 ],

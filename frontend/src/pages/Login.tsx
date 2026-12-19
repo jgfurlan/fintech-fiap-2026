@@ -9,7 +9,7 @@ import { useFormulario } from '../hooks/useFormulario'
 import { useTitulo } from '../hooks/useTitulo'
 
 const DESTAQUES: { icone: NomeIcone; titulo: string; texto: string }[] = [
-  { icone: 'transacoes', titulo: 'Entradas e saídas', texto: 'Tudo o que você recebe e gasta, num lugar só.' },
+  { icone: 'carteira', titulo: 'Entradas e saídas', texto: 'Tudo o que você recebe e gasta, num lugar só.' },
   { icone: 'categorias', titulo: 'Categorias com teto', texto: 'Um limite mensal para cada tipo de gasto.' },
   { icone: 'grafico', titulo: 'Seu saldo à vista', texto: 'Painel com a distribuição das despesas.' },
 ]

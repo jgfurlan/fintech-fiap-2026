@@ -5,6 +5,8 @@ import br.com.fiap.fintech.MutableClock;
 import br.com.fiap.fintech.RelogioDeTeste;
 import br.com.fiap.fintech.domain.model.Usuario;
 import br.com.fiap.fintech.repository.CategoriaRepository;
+import br.com.fiap.fintech.repository.InvestimentoRepository;
+import br.com.fiap.fintech.repository.ObjetivoRepository;
 import br.com.fiap.fintech.repository.TransacaoRepository;
 import br.com.fiap.fintech.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +43,12 @@ abstract class ControllerTest {
 
     @Autowired
     TransacaoRepository transacoes;
+
+    @Autowired
+    InvestimentoRepository investimentos;
+
+    @Autowired
+    ObjetivoRepository objetivos;
 
     @Autowired
     MutableClock relogio;

@@ -1,6 +1,6 @@
 // O mínimo que as telas leem de cada resposta. Um 2xx fora disto vira erro na tela, em vez de
 // carregamento sem fim ou falha no meio do desenho.
-import type { Categoria, Resumo, Transacao, Usuario } from '../types'
+import type { Categoria, Gasto, Investimento, Objetivo, Painel, Receita, Usuario } from '../types'
 
 export type Forma<T> = (valor: unknown) => valor is T
 
@@ -25,6 +25,8 @@ export const usuario = objeto<Usuario>({
   nome: texto,
   email: texto,
   dataCadastro: texto,
+  nascimento: textoOuNulo,
+  genero: (v) => v === null || um('FEMININO', 'MASCULINO', 'OUTRO', 'NAO_INFORMADO')(v),
 })
 
 export const categoria = objeto<Categoria>({
@@ -36,24 +38,48 @@ export const categoria = objeto<Categoria>({
   tipo: um('RECEITA', 'DESPESA', 'AMBOS'),
 })
 
-export const transacao = objeto<Transacao>({
+export const receita = objeto<Receita>({
   id: numero,
   descricao: texto,
   valor: numero,
   data: texto,
-  tipo: um('RECEITA', 'DESPESA'),
-  categoriaId: numero,
-  categoriaNome: textoOuNulo,
-  observacao: textoOuNulo,
 })
 
-export const resumo = objeto<Resumo>({
-  saldoAtual: numero,
-  totalReceitas: numero,
-  totalDespesas: numero,
-  quantidadeTransacoes: numero,
-  ultimasTransacoes: lista(transacao),
-  despesasPorCategoria: (v) => typeof v === 'object' && v !== null && Object.values(v).every(numero),
+export const gasto = objeto<Gasto>({
+  id: numero,
+  descricao: textoOuNulo,
+  valor: numero,
+  dataHora: texto,
+  categoriaId: numero,
+  categoriaNome: texto,
+})
+
+export const investimento = objeto<Investimento>({
+  id: numero,
+  tipo: um('CDB', 'TESOURO', 'POUPANCA', 'FIIS', 'ACOES'),
+  nome: texto,
+  instituicao: texto,
+  valor: numero,
+  data: texto,
+  vencimento: textoOuNulo,
+})
+
+export const objetivo = objeto<Objetivo>({
+  id: numero,
+  nome: texto,
+  descricao: textoOuNulo,
+  valorNecessario: numero,
+  dataAlvo: texto,
+})
+
+export const painel = objeto<Painel>({
+  nome: texto,
+  recebimentosDoMes: numero,
+  gastosDoMes: numero,
+  saldoDoMes: numero,
+  ultimoGasto: (v) => v === null || gasto(v),
+  totalInvestido: numero,
+  gastosPorCategoria: (v) => typeof v === 'object' && v !== null && Object.values(v).every(numero),
 })
 
 /** O corpo de um 204 (ou 202, como o de relembrar senha). Um 200 vazio ou ilegível não conta como exclusão feita. */
