@@ -65,7 +65,7 @@ export default function Login() {
           ))}
         </ul>
         <p className="absolute bottom-4 left-6 z-1 hidden rounded bg-surface px-2 py-1 text-xs text-muted lg:left-12 lg:block">
-          © 2026 Furlan · FIAP ADS, turma 1TDSOA, grupo 46
+          © 2026 Furlan · FIAP ADS, turma 1TDSOA, projeto individual
         </p>
         <div className="hidden lg:block">
           <Paisagem />

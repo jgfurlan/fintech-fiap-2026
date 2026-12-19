@@ -19,7 +19,7 @@ INSERT INTO T_FIN_CATEGORIA (id_categoria, nm_categoria, ds_categoria, ds_icone,
 VALUES (SQ_FIN_CATEGORIA.NEXTVAL, 'Lazer ' || CHR(38) || ' Cultura', 'Cinema, viagens, jogos e entretenimento', 'smile', 500.00, 'DESPESA');
 
 INSERT INTO T_FIN_TRANSACAO (id_transacao, ds_transacao, vl_transacao, dt_transacao, tp_transacao, id_usuario, id_categoria, ds_observacao)
-VALUES (SQ_FIN_TRANSACAO.NEXTVAL, 'Salário Mensal Tech Lead', 8500.00, TRUNC(CURRENT_DATE) - 5, 'RECEITA',
+VALUES (SQ_FIN_TRANSACAO.NEXTVAL, 'Salário mensal', 8500.00, TRUNC(CURRENT_DATE) - 5, 'RECEITA',
     (SELECT id_usuario FROM T_FIN_USUARIO WHERE ds_email = 'admin@fintech.com'),
     (SELECT id_categoria FROM T_FIN_CATEGORIA WHERE nm_categoria = 'Salário ' || CHR(38) || ' Remuneração'),
     'Depósito em conta corrente');

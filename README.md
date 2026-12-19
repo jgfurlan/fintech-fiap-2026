@@ -1,8 +1,20 @@
 # Fintech FIAP 2026
 
-Aplicação de gestão financeira pessoal: API REST em Spring Boot (Java 21) e SPA em React 19 com TypeScript, Vite, React Router e Tailwind CSS 4.
+A personal finance app: people sign up, log in and record income and expenses by category. Each account sees only its own transactions.
 
-> Rode só na sua máquina. O login e o isolamento por usuário estão descritos em [Segurança](#segurança); o que ficou de fora também.
+- **What it is:** an individual academic project for the FIAP Analysis and Systems Development course (2026). All data is synthetic. It runs on your machine; there is no hosted demo.
+- **Stack:** a REST API in Spring Boot 3.5 on Java 21, with an Oracle database; a single-page front end in React 19, TypeScript, Vite and Tailwind CSS 4; end-to-end tests in Playwright; CI on GitHub Actions.
+- **Start here:** the login and transaction recording below, then [Segurança](#segurança) for login and per-user access, and [Verificações](#verificações-as-mesmas-do-ci) for how the tests run.
+- **Built with AI agents under João's direction.**
+
+![Signing in, then adding a transaction](docs/capturas/login-transacao.gif)
+
+| | |
+|---|---|
+| ![Sign-in screen](docs/capturas/login.png) | ![Dashboard with recent transactions](docs/capturas/painel.png) |
+| ![Transactions list](docs/capturas/transacoes.png) | ![Dashboard on a phone-sized screen](docs/capturas/painel-celular.png) |
+
+Em português: aplicação de gestão financeira pessoal, com API REST em Spring Boot (Java 21) e SPA em React 19 com TypeScript, Vite, React Router e Tailwind CSS 4.
 
 ## Estrutura
 
