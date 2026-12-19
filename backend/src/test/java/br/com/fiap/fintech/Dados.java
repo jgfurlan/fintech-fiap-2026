@@ -6,7 +6,6 @@ import br.com.fiap.fintech.domain.model.TipoTransacao;
 import br.com.fiap.fintech.domain.model.Transacao;
 import br.com.fiap.fintech.domain.model.Usuario;
 
-import br.com.fiap.fintech.security.SenhaHash;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -19,7 +18,7 @@ public final class Dados {
 
     public static final String SENHA = "senha2026";
     // Um hash por execução, não por usuário: cada PBKDF2 de 600 mil iterações leva uma fração de segundo.
-    private static final String HASH_DA_SENHA = new SenhaHash().gerar(SENHA);
+    private static final String HASH_DA_SENHA = new br.com.fiap.fintech.security.SenhaHashDeTeste().gerar(SENHA);
 
     public static Usuario usuario() {
         return usuario("marina.souza@example.org");

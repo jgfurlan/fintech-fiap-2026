@@ -24,6 +24,15 @@ class SenhaHashTest {
     }
 
     @Test
+    void theProductionBeanHashesWithSixHundredThousandIterations() {
+        try (var contexto = new org.springframework.context.annotation.AnnotationConfigApplicationContext(SenhaHash.class)) {
+            String[] partes = contexto.getBean(SenhaHash.class).gerar("senha2026").split("\\$");
+
+            assertThat(partes[2]).isEqualTo("600000");
+        }
+    }
+
+    @Test
     void storedValueFitsTheColumn() {
         assertThat(hash.gerar("senha2026").length()).isLessThanOrEqualTo(100);
     }

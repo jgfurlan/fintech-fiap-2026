@@ -9,6 +9,8 @@ jobs:
   backend:
     name: Backend — verify
     runs-on: ubuntu-latest
+    # Uma VM travada ficou horas presa; a execução normal leva cerca de 10 minutos.
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: backend

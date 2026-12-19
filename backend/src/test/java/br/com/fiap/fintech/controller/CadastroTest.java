@@ -23,7 +23,7 @@ class CadastroTest extends ControllerTest {
                 .andExpect(jsonPath("$.senha").doesNotExist());
 
         Usuario gravado = usuarios.findByEmail("rafael.lima@example.org").orElseThrow();
-        assertThat(gravado.getSenha()).startsWith("v1$pbkdf2-sha256$600000$").doesNotContain("senha2026");
+        assertThat(gravado.getSenha()).startsWith("v1$pbkdf2-sha256$" + br.com.fiap.fintech.security.SenhaHashDeTeste.ITERACOES_DE_TESTE + "$").doesNotContain("senha2026");
     }
 
     @Test
