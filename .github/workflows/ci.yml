@@ -72,7 +72,7 @@ jobs:
         run: ./mvnw -B verify
 
       - name: Show Oracle log
-        if: failure()
+        if: failure() || cancelled()
         run: |
           timeout 60 docker compose logs --tail 200 oracle || true
           timeout 60 colima status || true

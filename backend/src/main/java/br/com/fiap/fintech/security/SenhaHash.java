@@ -33,9 +33,8 @@ public class SenhaHash {
     public String gerar(String senha) {
         byte[] salt = new byte[BYTES_DO_SALT];
         aleatorio.nextBytes(salt);
-        int iteracoes = iteracoes();
-        byte[] hash = derivar(senha, salt, iteracoes, BYTES_DO_HASH);
-        return VERSAO + iteracoes + "$" + codificador.encodeToString(salt) + "$" + codificador.encodeToString(hash);
+        byte[] hash = derivar(senha, salt, ITERACOES, BYTES_DO_HASH);
+        return VERSAO + ITERACOES + "$" + codificador.encodeToString(salt) + "$" + codificador.encodeToString(hash);
     }
 
     /** Falso para qualquer valor guardado fora do formato, sem lançar. */
@@ -60,12 +59,7 @@ public class SenhaHash {
 
     /** Gasta o tempo de uma verificação, para o e-mail inexistente não responder mais rápido que a senha errada. */
     public void gastarTempo(String senha) {
-        derivar(senha, new byte[BYTES_DO_SALT], iteracoes(), BYTES_DO_HASH);
-    }
-
-    // Só existe para o código de teste trocar o custo; em produção não há como mudá-lo por configuração.
-    protected int iteracoes() {
-        return ITERACOES;
+        derivar(senha, new byte[BYTES_DO_SALT], ITERACOES, BYTES_DO_HASH);
     }
 
     private static byte[] derivar(String senha, byte[] salt, int iteracoes, int bytes) {
