@@ -9,7 +9,7 @@ jobs:
   backend:
     name: Backend — verify
     runs-on: ubuntu-latest
-    # Uma VM travada ficou horas presa; a execução normal leva cerca de 10 minutos.
+    # Uma VM travada ficou horas presa; o job verde leva de 2:36 a 3:55.
     timeout-minutes: 25
     defaults:
       run:
@@ -76,7 +76,7 @@ jobs:
         run: |
           timeout 60 docker compose logs --tail 200 oracle || true
           timeout 60 colima status || true
-          timeout 60 colima ssh -- sh -c 'free -m; dmesg | tail -n 30' || true
+          timeout 60 colima ssh -- sh -c 'free -m; sudo dmesg | tail -n 30' || true
           tail -n 30 "$HOME/.config/colima/_lima/colima/ha.stderr.log" || true
 
   frontend:
