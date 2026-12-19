@@ -121,7 +121,7 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
 - O Hibernate só confere o schema (`ddl-auto=validate`); ele não cria nem altera nada.
-- As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1 uma vez, rode o script de dados se quiser, e defina as três variáveis.
+- As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1 e depois o [V2](backend/db/V2__cadastro_sem_cpf.sql), nessa ordem e uma vez cada, rode o script de dados se quiser, e defina as três variáveis. Sem o V2, o cadastro e o script de dados falham porque o CPF ainda é obrigatório.
 - No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. O Docker local aplica o [V2](backend/db/V2__cadastro_sem_cpf.sql) sozinho: ele torna o CPF opcional e troca por um valor inutilizável toda senha que não seja um hash `v1$`. Num banco antigo, as contas existentes não entram mais; a pessoa recupera o acesso por "Esqueci minha senha" (o link sai no log) ou você recria o banco local com `docker compose down -v`.
 
 ## API
@@ -130,7 +130,7 @@ Com o backend no ar, a API responde em `http://localhost:8080/api`. Só a origem
 
 | Rota | Login | O que faz |
 |---|---|---|
-| `POST /api/auth/cadastro` | não | cria a conta (nome, e-mail e senha) e já abre a sessão |
+| `POST /api/auth/cadastro` | não | cria a conta (nome, e-mail e senha); o front entra em seguida pelo login |
 | `POST /api/auth/login` | não | abre a sessão |
 | `POST /api/auth/logout` | sim | encerra a sessão |
 | `POST /api/auth/senha/relembrar` | não | pede o link de nova senha (sempre `202`) |

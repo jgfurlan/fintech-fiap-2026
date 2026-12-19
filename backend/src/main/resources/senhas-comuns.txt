@@ -1,4 +1,4 @@
-# As 3000 primeiras senhas da lista NCSC de 100 mil senhas mais usadas (SecLists, licença MIT, (c) 2018 Daniel Miessler)
+# As 3000 primeiras senhas da lista NCSC de 100 mil senhas mais usadas (SecLists, licença MIT: senhas-comuns.LICENSE.txt)
 # que cumprem a regra do app (6 a 128 caracteres, com letra e número). Minúsculas, uma por linha.
 abc123
 password1

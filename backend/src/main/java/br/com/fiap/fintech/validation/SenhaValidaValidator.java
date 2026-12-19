@@ -20,8 +20,13 @@ public class SenhaValidaValidator implements ConstraintValidator<SenhaValida, St
     public static final int MAXIMO = 128;
     public static final String MENSAGEM_DE_SENHA_COMUM = "Essa senha é muito comum. Escolha outra.";
 
+    // O cabeçalho do arquivo começa com "# "; uma senha real pode começar com "#".
     // ASVS 5.0 6.2.4: a senha nova não pode estar entre as mais comuns que já cumprem a regra do app.
     private static final Set<String> COMUNS = carregarComuns();
+
+    static int quantidadeDeSenhasComuns() {
+        return COMUNS.size();
+    }
 
     @Override
     public boolean isValid(String senha, ConstraintValidatorContext contexto) {
@@ -50,7 +55,7 @@ public class SenhaValidaValidator implements ConstraintValidator<SenhaValida, St
                 throw new IllegalStateException("senhas-comuns.txt não está no classpath");
             }
             return new BufferedReader(new InputStreamReader(entrada, StandardCharsets.UTF_8)).lines()
-                    .filter(linha -> !linha.isBlank() && !linha.startsWith("#"))
+                    .filter(linha -> !linha.isBlank() && !linha.startsWith("# "))
                     .collect(Collectors.toUnmodifiableSet());
         } catch (IOException e) {
             throw new UncheckedIOException(e);

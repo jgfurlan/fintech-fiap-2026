@@ -29,7 +29,7 @@ function Paisagem() {
 
 export default function Login() {
   useTitulo('Entrar')
-  const { usuario, carregando, entrar, saidaPendente, tentarSairDeNovo } = useSessao()
+  const { usuario, carregando, entrar, sair, saidaPendente } = useSessao()
   const { state } = useLocation() as { state: { de?: string } | null }
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -75,7 +75,7 @@ export default function Login() {
       <div className="grid content-center justify-items-center p-4 lg:p-12">
         <div className="panel grid w-full max-w-md gap-5 lg:p-8">
           <h1 className="text-xl font-semibold">Entrar na sua conta</h1>
-          {saidaPendente && <Falha mensagem={saidaPendente} aoTentar={() => void tentarSairDeNovo()} />}
+          {saidaPendente && <Falha mensagem={saidaPendente} aoTentar={() => void sair()} />}
           {falha && <Falha mensagem={falha} />}
           <form noValidate onSubmit={(e) => void aoEnviar(e)} className="grid gap-4">
             <Campo id="email" rotulo="E-mail" erro={erros.email}>

@@ -30,6 +30,12 @@ class SenhaValidaTest {
     }
 
     @Test
+    void loadsAllThreeThousandCommonPasswordsIncludingOnesThatStartWithAHash() {
+        assertThat(SenhaValidaValidator.quantidadeDeSenhasComuns()).isEqualTo(3000);
+        assertThat(validador.isValid("#1bitch", null)).isFalse();
+    }
+
+    @Test
     void refusesAboveTheCap() {
         assertThat(validador.isValid("a1".repeat(65), null)).isFalse();
         assertThat(validador.isValid("a1".repeat(64), null)).isTrue();

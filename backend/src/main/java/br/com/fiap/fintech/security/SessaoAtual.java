@@ -52,14 +52,12 @@ public class SessaoAtual {
     }
 
     /**
-     * Depois de trocar ou redefinir a senha: as outras sessões do usuário deixam de valer e a atual,
-     * quando há uma, ganha um id novo.
+     * Depois de a pessoa logada trocar a própria senha: as outras sessões dela deixam de valer e a
+     * atual ganha um id novo.
      */
     public void encerrarOutrasSessoes(HttpServletRequest pedido, Long usuarioId) {
         geracoes.computeIfAbsent(usuarioId, id -> new AtomicLong()).incrementAndGet();
-        if (pedido.getSession(false) != null) {
-            abrir(pedido, usuarioId);
-        }
+        abrir(pedido, usuarioId);
     }
 
     /**

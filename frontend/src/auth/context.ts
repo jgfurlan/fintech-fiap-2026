@@ -10,7 +10,6 @@ export interface Sessao {
   recarregar: () => void
   /** Quando o pedido de sair falhou: a sessão pode seguir aberta no servidor. */
   saidaPendente: string | null
-  tentarSairDeNovo: () => Promise<void>
   entrar: (email: string, senha: string) => Promise<void>
   sair: () => Promise<void>
   /** Para o perfil, que já tem o usuário da resposta do servidor; null depois de redefinir a senha. */

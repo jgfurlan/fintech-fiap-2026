@@ -1,7 +1,7 @@
 // Intenção (pedido do front novo): rotas protegidas, login sem botões de acesso rápido com senha,
 // formulário com mensagens acessíveis.
 import { expect, test } from '@playwright/test'
-import { ADMIN, COMO_O_FRONT, criarContaPelaApi, entrar, novoUsuario } from './apoio'
+import { abrirPagina, ADMIN, COMO_O_FRONT, criarContaPelaApi, entrar, novoUsuario } from './apoio'
 
 test('rota protegida pede login e volta para a página pedida; sair encerra', async ({ page }) => {
   await page.goto('/transacoes')
@@ -15,9 +15,18 @@ test('rota protegida pede login e volta para a página pedida; sair encerra', as
   await expect(page).toHaveURL('/login')
   await page.goto('/')
   await expect(page).toHaveURL('/login')
+})
+
+test('depois de sair, voltar no histórico não mostra dados da conta', async ({ page }) => {
+  await entrar(page)
+  await abrirPagina(page, 'Transações')
+  await abrirPagina(page, 'Perfil')
+  await page.getByRole('button', { name: 'Sair' }).click()
+  await expect(page).toHaveURL('/login')
   await page.goBack()
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0)
+  await expect(page.getByLabel('E-mail')).toBeVisible()
 })
 
 test('se o servidor não confirma o sair, a tela avisa e deixa tentar de novo', async ({ page }) => {

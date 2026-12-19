@@ -15,11 +15,11 @@ try {
   // armazenamento bloqueado: não há o que apagar
 }
 
-// Nada da sessão fica no navegador (nem localStorage, nem sessionStorage): quem vale é o cookie
-// HttpOnly da API, e o usuário vem de GET /api/me.
 const SAIDA_NAO_CONFIRMADA =
   'Não foi possível encerrar sua sessão no servidor. Ela pode continuar aberta neste navegador.'
 
+// Nada da sessão fica no navegador (nem localStorage, nem sessionStorage): quem vale é o cookie
+// HttpOnly da API, e o usuário vem de GET /api/me.
 export default function SessaoProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -65,9 +65,9 @@ export default function SessaoProvider({ children }: { children: ReactNode }) {
         setTentativa((n) => n + 1)
       },
       saidaPendente,
-      tentarSairDeNovo: encerrar,
       entrar: async (email, senha) => {
         setUsuario(await api.entrar(email, senha))
+        setFalhaNaAbertura(null)
         setSaidaPendente(null)
       },
       sair: async () => {

@@ -9,12 +9,15 @@ test('mostra e altera nome e e-mail de quem entrou', async ({ page }) => {
   await expect(page.getByLabel('Nome')).toHaveValue(usuario.nome)
   await expect(page.getByLabel('E-mail')).toHaveValue(usuario.email)
 
+  const novoEmail = `lima.${Date.now()}@example.org`
   await page.getByLabel('Nome').fill('Marina de Souza Lima')
+  await page.getByLabel('E-mail').fill(novoEmail)
   await page.getByRole('button', { name: 'Salvar dados' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Dados salvos.' })).toBeVisible()
 
   await page.reload()
   await expect(page.getByLabel('Nome')).toHaveValue('Marina de Souza Lima')
+  await expect(page.getByLabel('E-mail')).toHaveValue(novoEmail)
   await expect(page.locator('header').getByText('Marina de Souza Lima').first()).toBeVisible()
 })
 

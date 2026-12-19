@@ -39,6 +39,10 @@ test('login com a API fora não entra', async ({ page }) => {
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
   await expect(page).toHaveURL('/login')
+
+  await page.unroute('**/api/**')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible()
 })
 
 test('resposta fora do formato vira erro na tela, sem carregar para sempre', async ({ page }) => {
