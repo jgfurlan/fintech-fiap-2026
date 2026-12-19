@@ -12,7 +12,7 @@
 	<artifactId>fintech</artifactId>
 	<version>1.0.0</version>
 	<name>fintech</name>
-	<description>FIAP Fintech - Grand Finale (Grupo 46 - 1TDSOA)</description>
+	<description>FIAP Fintech - Grand Finale (1TDSOA)</description>
 	<properties>
 		<java.version>21</java.version>
 	</properties>
