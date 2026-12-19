@@ -1,104 +1,97 @@
 package br.com.fiap.fintech.service;
 
 import br.com.fiap.fintech.domain.model.Usuario;
-import br.com.fiap.fintech.dto.LoginRequestDTO;
-import br.com.fiap.fintech.dto.LoginResponseDTO;
-import br.com.fiap.fintech.dto.UsuarioCreateDTO;
+import br.com.fiap.fintech.dto.AlterarSenhaDTO;
+import br.com.fiap.fintech.dto.AtualizarPerfilDTO;
+import br.com.fiap.fintech.dto.CadastroDTO;
 import br.com.fiap.fintech.dto.UsuarioDTO;
-import br.com.fiap.fintech.exception.BusinessException;
+import br.com.fiap.fintech.exception.ConflitoException;
+import br.com.fiap.fintech.exception.CredenciaisInvalidasException;
 import br.com.fiap.fintech.exception.ResourceNotFoundException;
+import br.com.fiap.fintech.exception.TentativasExcedidasException;
 import br.com.fiap.fintech.repository.UsuarioRepository;
+import br.com.fiap.fintech.security.LimiteDeTentativas;
+import br.com.fiap.fintech.security.SenhaHash;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Locale;
 
+/** Cadastro e dados do próprio usuário. Todo método recebe o id da sessão, nunca um id de fora. */
 @Service
 public class UsuarioService {
 
+    static final String CONTA_NAO_CRIADA =
+            "Não foi possível criar a conta com esses dados. Se você já tem cadastro, entre ou use \"Esqueci minha senha\".";
+
     private final UsuarioRepository usuarioRepository;
+    private final SenhaHash senhaHash;
+    private final LimiteDeTentativas limiteDaSenhaAtual;
 
-    public UsuarioService(UsuarioRepository usuarioRepository) {
+    public UsuarioService(UsuarioRepository usuarioRepository, SenhaHash senhaHash, Clock relogio,
+            @Value("${fintech.limite.tentativas:5}") int maximoDeTentativas,
+            @Value("${fintech.limite.janela:15m}") Duration janela) {
         this.usuarioRepository = usuarioRepository;
+        this.senhaHash = senhaHash;
+        this.limiteDaSenhaAtual = new LimiteDeTentativas(maximoDeTentativas, janela, relogio);
     }
 
-    @Transactional(readOnly = true)
-    public List<UsuarioDTO> listarTodos() {
-        return usuarioRepository.findAll().stream()
-                .map(UsuarioDTO::fromEntity)
-                .collect(Collectors.toList());
-    }
-
-    @Transactional(readOnly = true)
-    public UsuarioDTO buscarPorId(Long id) {
-        Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + id));
-        return UsuarioDTO.fromEntity(usuario);
+    public static String normalizarEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 
     @Transactional
-    public UsuarioDTO criar(UsuarioCreateDTO dto) {
-        if (usuarioRepository.existsByEmail(dto.email())) {
-            throw new BusinessException("Já existe um usuário cadastrado com o email: " + dto.email());
+    public UsuarioDTO cadastrar(CadastroDTO dto) {
+        String email = normalizarEmail(dto.email());
+        if (usuarioRepository.existsByEmail(email)) {
+            throw new ConflitoException(CONTA_NAO_CRIADA);
         }
-        if (usuarioRepository.existsByCpf(dto.cpf())) {
-            throw new BusinessException("Já existe um usuário cadastrado com o CPF: " + dto.cpf());
-        }
-
-        Usuario usuario = new Usuario(dto.nome(), dto.email(), dto.senha(), dto.cpf(), dto.telefone(), null);
-
-        Usuario salvo = usuarioRepository.save(usuario);
-        return UsuarioDTO.fromEntity(salvo);
-    }
-
-    @Transactional
-    public UsuarioDTO atualizar(Long id, UsuarioCreateDTO dto) {
-        Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + id));
-
-        if (!usuario.getEmail().equalsIgnoreCase(dto.email()) && usuarioRepository.existsByEmail(dto.email())) {
-            throw new BusinessException("Já existe outro usuário cadastrado com o email: " + dto.email());
-        }
-        if (!usuario.getCpf().equalsIgnoreCase(dto.cpf()) && usuarioRepository.existsByCpf(dto.cpf())) {
-            throw new BusinessException("Já existe outro usuário cadastrado com o CPF: " + dto.cpf());
-        }
-
-        usuario.setNome(dto.nome());
-        usuario.setEmail(dto.email());
-        if (dto.senha() != null && !dto.senha().isBlank()) {
-            usuario.setSenha(dto.senha());
-        }
-        usuario.setCpf(dto.cpf());
-        usuario.setTelefone(dto.telefone());
-
-        Usuario atualizado = usuarioRepository.save(usuario);
-        return UsuarioDTO.fromEntity(atualizado);
-    }
-
-    @Transactional
-    public void deletar(Long id) {
-        if (!usuarioRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Usuário não encontrado com ID: " + id);
-        }
-        usuarioRepository.deleteById(id);
+        Usuario usuario = new Usuario(dto.nome().trim(), email, senhaHash.gerar(dto.senha()), null);
+        return UsuarioDTO.fromEntity(usuarioRepository.save(usuario));
     }
 
     @Transactional(readOnly = true)
-    public LoginResponseDTO autenticar(LoginRequestDTO dto) {
-        Usuario usuario = usuarioRepository.findByEmail(dto.email())
-                .orElseThrow(() -> new BusinessException("Credenciais inválidas: usuário não encontrado"));
+    public UsuarioDTO perfil(Long usuarioId) {
+        return UsuarioDTO.fromEntity(buscar(usuarioId));
+    }
 
-        if (!usuario.getSenha().equals(dto.senha())) {
-            throw new BusinessException("Credenciais inválidas: senha incorreta");
+    @Transactional
+    public UsuarioDTO atualizarPerfil(Long usuarioId, AtualizarPerfilDTO dto) {
+        Usuario usuario = buscar(usuarioId);
+        String email = normalizarEmail(dto.email());
+        if (!usuario.getEmail().equals(email) && usuarioRepository.existsByEmail(email)) {
+            throw new ConflitoException("Esse e-mail não pode ser usado.");
         }
+        usuario.setNome(dto.nome().trim());
+        usuario.setEmail(email);
+        return UsuarioDTO.fromEntity(usuarioRepository.save(usuario));
+    }
 
-        String fakeJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-                UUID.randomUUID().toString().replace("-", "") +
-                ".fintech_token_signature";
+    /** Confere a senha atual (com limite de tentativas, como no login) e grava o hash da nova. */
+    @Transactional
+    public void alterarSenha(Long usuarioId, AlterarSenhaDTO dto) {
+        String chave = usuarioId.toString();
+        limiteDaSenhaAtual.reservar(chave).ifPresent(espera -> {
+            throw new TentativasExcedidasException(espera);
+        });
+        Usuario usuario = buscar(usuarioId);
+        if (!senhaHash.confere(dto.senhaAtual(), usuario.getSenha())) {
+            throw new CredenciaisInvalidasException("A senha atual está incorreta.");
+        }
+        limiteDaSenhaAtual.limpar(chave);
+        usuario.setSenha(senhaHash.gerar(dto.novaSenha()));
+        usuarioRepository.save(usuario);
+    }
 
-        return new LoginResponseDTO(fakeJwt, "Bearer", UsuarioDTO.fromEntity(usuario),
-                "Autenticação realizada com sucesso!");
+    public void liberarSenhaAtual(Long usuarioId) {
+        limiteDaSenhaAtual.limpar(usuarioId.toString());
+    }
+
+    private Usuario buscar(Long usuarioId) {
+        return usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
     }
 }

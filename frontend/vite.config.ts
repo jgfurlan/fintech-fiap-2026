@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       // changeOrigin desligado mantém o Host do front: para a API o pedido é de mesma origem,
-      // como o cookie de sessão vai exigir.
+      // e o cookie de sessão, que é de mesma origem, vale nas chamadas.
       '/api': { target: process.env.API_TARGET ?? 'http://localhost:8080', changeOrigin: false },
     },
   },

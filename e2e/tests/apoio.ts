@@ -1,9 +1,44 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 // Usuários sintéticos criados pelo seed do backend. O admin tem as transações de exemplo.
 export const ADMIN = { email: 'admin@fintech.com', senha: 'admin123', nome: 'Administrador Fintech' }
 export const ALUNO = { email: 'aluno@example.com', senha: 'fiap2026', nome: 'Aluno Teste' }
+
+/** Cabeçalhos de um pedido à API feito fora da tela, como o front o faria: origem dele e JSON. */
+export const COMO_O_FRONT = {
+  Origin: `http://localhost:${process.env.E2E_WEB_PORT ?? '5173'}`,
+  'Content-Type': 'application/json',
+}
+
+export const SENHA_BOA = 'senha2026'
+
+/** Um usuário que ainda não existe: os testes que mudam senha não mexem nos usuários do seed. */
+export function novoUsuario() {
+  const sufixo = `${Date.now()}${Math.floor(Math.random() * 1000)}`
+  return { nome: 'Marina Souza', email: `marina.${sufixo}@example.org`, senha: SENHA_BOA }
+}
+
+export async function cadastrar(page: Page, usuario = novoUsuario()) {
+  await page.goto('/cadastro')
+  await page.getByLabel('Nome').fill(usuario.nome)
+  await page.getByLabel('E-mail').fill(usuario.email)
+  await page.getByLabel('Senha', { exact: true }).fill(usuario.senha)
+  await page.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible()
+  return usuario
+}
+
+/** O backend escreve o link de redefinição no log; devolve o último link escrito depois de `desde`. */
+export function linkDoLog(desde: number): string | undefined {
+  const log = readFileSync(new URL('../backend.log', import.meta.url), 'utf8').slice(desde)
+  return [...log.matchAll(/https?:\/\/\S+\/redefinir-senha\?token=[\w-]+/g)].at(-1)?.[0]
+}
+
+export function tamanhoDoLog(): number {
+  return readFileSync(new URL('../backend.log', import.meta.url), 'utf8').length
+}
 
 export async function entrar(page: Page, usuario = ADMIN) {
   await page.goto('/login')
@@ -13,7 +48,7 @@ export async function entrar(page: Page, usuario = ADMIN) {
   await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible()
 }
 
-/** Navega pelo menu: a sessão fica na aba, como para o usuário. */
+/** Navega pelo menu, sem recarregar a página, como a pessoa faz. */
 export async function abrirPagina(page: Page, nome: 'Início' | 'Transações' | 'Categorias' | 'Perfil') {
   const menu = page.getByRole('button', { name: 'Menu' })
   if (await menu.isVisible()) await menu.click()
@@ -51,4 +86,15 @@ export async function tabularAte(page: Page, alvo: Locator, tecla: 'Tab' | 'Shif
     if (await alvo.evaluate((elemento) => elemento === document.activeElement)) return
   }
   await expect(alvo).toBeFocused()
+}
+
+// Cada rodada usa uma conta própria: o limite de tentativas é por e-mail e acumularia falhas no admin.
+export async function criarContaPelaApi(request: APIRequestContext) {
+  const usuario = novoUsuario()
+  const resposta = await request.post('/api/auth/cadastro', {
+    headers: COMO_O_FRONT,
+    data: { nome: usuario.nome, email: usuario.email, senha: usuario.senha },
+  })
+  expect(resposta.status()).toBe(201)
+  return usuario
 }

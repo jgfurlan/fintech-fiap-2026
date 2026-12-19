@@ -22,15 +22,10 @@ export function lista<T>(item: Forma<T>): Forma<T[]> {
 }
 
 export const usuario = objeto<Usuario>({
-  id: numero,
   nome: texto,
   email: texto,
-  cpf: texto,
-  telefone: textoOuNulo,
   dataCadastro: texto,
 })
-
-export const login = objeto<{ usuario: Usuario }>({ usuario })
 
 export const categoria = objeto<Categoria>({
   id: numero,
@@ -47,7 +42,6 @@ export const transacao = objeto<Transacao>({
   valor: numero,
   data: texto,
   tipo: um('RECEITA', 'DESPESA'),
-  usuarioId: numero,
   categoriaId: numero,
   categoriaNome: textoOuNulo,
   observacao: textoOuNulo,
@@ -62,6 +56,6 @@ export const resumo = objeto<Resumo>({
   despesasPorCategoria: (v) => typeof v === 'object' && v !== null && Object.values(v).every(numero),
 })
 
-/** O corpo de um 204. Um 200 vazio ou ilegível não conta como exclusão feita. */
+/** O corpo de um 204 (ou 202, como o de relembrar senha). Um 200 vazio ou ilegível não conta como exclusão feita. */
 export const SEM_CORPO = Symbol('204')
 export const vazio = (valor: unknown): valor is void => valor === SEM_CORPO

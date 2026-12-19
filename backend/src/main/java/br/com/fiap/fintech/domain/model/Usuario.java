@@ -20,14 +20,9 @@ public class Usuario {
     @Column(name = "ds_email", nullable = false, unique = true, length = 120)
     private String email;
 
+    /** Hash PBKDF2 em formato versionado (veja SenhaHash); nunca a senha. */
     @Column(name = "ds_senha", nullable = false, length = 100)
     private String senha;
-
-    @Column(name = "nr_cpf", nullable = false, unique = true, length = 14)
-    private String cpf;
-
-    @Column(name = "nr_telefone", length = 20)
-    private String telefone;
 
     @Column(name = "dt_cadastro", nullable = false)
     private LocalDate dataCadastro;
@@ -35,12 +30,10 @@ public class Usuario {
     protected Usuario() {
     }
 
-    public Usuario(String nome, String email, String senha, String cpf, String telefone, LocalDate dataCadastro) {
+    public Usuario(String nome, String email, String senhaHash, LocalDate dataCadastro) {
         setNome(nome);
         setEmail(email);
-        setSenha(senha);
-        setCpf(cpf);
-        setTelefone(telefone);
+        setSenha(senhaHash);
         setDataCadastro(dataCadastro);
     }
 
@@ -81,22 +74,6 @@ public class Usuario {
 
     public void setSenha(String senha) {
         this.senha = senha;
-    }
-
-    public String getCpf() {
-        return cpf;
-    }
-
-    public void setCpf(String cpf) {
-        this.cpf = cpf;
-    }
-
-    public String getTelefone() {
-        return telefone;
-    }
-
-    public void setTelefone(String telefone) {
-        this.telefone = telefone;
     }
 
     public LocalDate getDataCadastro() {

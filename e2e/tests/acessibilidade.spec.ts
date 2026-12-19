@@ -1,6 +1,6 @@
 // Intenção (pedido do front novo): WCAG 2.2 AA, teclado e tela estreita.
 import { expect, test } from '@playwright/test'
-import { abrirPagina, ADMIN, entrar, quebrarDesenho, semRolagemHorizontal, semViolacoes, tabularAte } from './apoio'
+import { abrirPagina, ADMIN, COMO_O_FRONT, entrar, quebrarDesenho, semRolagemHorizontal, semViolacoes, tabularAte } from './apoio'
 
 for (const [nome, viewport] of [
   ['desktop', { width: 1280, height: 800 }],
@@ -40,7 +40,7 @@ for (const [nome, viewport] of [
     await page.keyboard.press('Escape')
 
     await abrirPagina(page, 'Perfil')
-    await page.getByRole('main').getByText(ADMIN.email).waitFor()
+    await page.getByRole('heading', { name: 'Alterar senha' }).waitFor()
     await conferir()
 
     await page.route('**/api/**', (rota) => rota.abort())
@@ -137,19 +137,21 @@ test('voltar pelo histórico à 404 leva o foco para ela', async ({ page }) => {
 // Os maiores textos que os campos aceitam, sem espaço para quebrar.
 test('nomes longos quebram linha em vez de rolar a tela de lado', async ({ page }) => {
   const nomeLongo = 'Manutenção'.repeat(6)
+  await page.request.post('/api/auth/login', { headers: COMO_O_FRONT, data: { email: ADMIN.email, senha: ADMIN.senha } })
   const categoria = await page.request.post('/api/categorias', {
+    headers: COMO_O_FRONT,
     data: { nome: nomeLongo, descricao: 'Limite do campo', tipo: 'DESPESA', icone: 'tag', limiteMensal: 100 },
   })
   const { id: categoriaId } = (await categoria.json()) as { id: number }
-  const login = await page.request.post('/api/auth/login', { data: { email: ADMIN.email, senha: ADMIN.senha } })
-  const { usuario } = (await login.json()) as { usuario: { id: number } }
-  const transacao = await page.request.post('/api/transacoes', {
-    data: { descricao: 'Condomínio'.repeat(15), valor: 9999999.99, data: '2099-12-31', tipo: 'DESPESA', usuarioId: usuario.id, categoriaId },
+  const transacao = await page.request.post('/api/me/transacoes', {
+    headers: COMO_O_FRONT,
+    data: { descricao: 'Condomínio'.repeat(15), valor: 9999999.99, data: '2099-12-31', tipo: 'DESPESA', categoriaId },
   })
   const { id: transacaoId } = (await transacao.json()) as { id: number }
 
   try {
-    await entrar(page)
+    // O login pela API já deixou o cookie da sessão no navegador da página.
+    await page.goto('/')
     for (const largura of [320, 1280]) {
       await page.setViewportSize({ width: largura, height: 800 })
       await page.reload()
@@ -164,7 +166,7 @@ test('nomes longos quebram linha em vez de rolar a tela de lado', async ({ page 
       await abrirPagina(page, 'Início')
     }
   } finally {
-    await page.request.delete(`/api/transacoes/${transacaoId}`)
-    await page.request.delete(`/api/categorias/${categoriaId}`)
+    await page.request.delete(`/api/me/transacoes/${transacaoId}`, { headers: COMO_O_FRONT })
+    await page.request.delete(`/api/categorias/${categoriaId}`, { headers: COMO_O_FRONT })
   }
 })

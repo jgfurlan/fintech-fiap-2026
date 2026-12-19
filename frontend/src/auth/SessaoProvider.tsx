@@ -1,55 +1,84 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api } from '../services/api'
-import { usuario as formaDoUsuario } from '../services/formas'
+import { aoPerderASessao, ApiError, api } from '../services/api'
 import type { Usuario } from '../types'
 import { SessaoContext, type Sessao } from './context'
 
-const CHAVE = 'furlan_usuario'
-
-// Com o armazenamento bloqueado pelo navegador, até ler a propriedade lança; a sessão segue só
-// na memória.
-function noArmazenamento(acao: () => void) {
-  try {
-    acao()
-  } catch {
-    return
-  }
-}
-
-// As versões anteriores guardavam usuários com senha no localStorage; quem já usou o app
-// ainda tem isso no navegador.
-noArmazenamento(() =>
+// Versões anteriores guardavam usuários com senha no localStorage e o usuário no sessionStorage;
+// quem já usou o app ainda tem isso no navegador. Com o armazenamento bloqueado até ler a
+// propriedade lança, e a limpeza é só um cuidado.
+try {
   Object.keys(localStorage)
     .filter((chave) => chave.startsWith('fintech_'))
-    .forEach((chave) => localStorage.removeItem(chave)),
-)
-
-function lerSessao(): Usuario | null {
-  let guardado: unknown = null
-  noArmazenamento(() => {
-    guardado = JSON.parse(sessionStorage.getItem(CHAVE) ?? 'null')
-  })
-  return formaDoUsuario(guardado) ? guardado : null
+    .forEach((chave) => localStorage.removeItem(chave))
+  sessionStorage.removeItem('furlan_usuario')
+} catch {
+  // armazenamento bloqueado: não há o que apagar
 }
 
+const SAIDA_NAO_CONFIRMADA =
+  'Não foi possível encerrar sua sessão no servidor. Ela pode continuar aberta neste navegador.'
+
+// Nada da sessão fica no navegador (nem localStorage, nem sessionStorage): quem vale é o cookie
+// HttpOnly da API, e o usuário vem de GET /api/me.
 export default function SessaoProvider({ children }: { children: ReactNode }) {
-  const [usuario, setUsuario] = useState(lerSessao)
+  const [usuario, setUsuario] = useState<Usuario | null>(null)
+  const [carregando, setCarregando] = useState(true)
+  const [falhaNaAbertura, setFalhaNaAbertura] = useState<string | null>(null)
+  const [saidaPendente, setSaidaPendente] = useState<string | null>(null)
+  const [tentativa, setTentativa] = useState(0)
 
   useEffect(() => {
-    noArmazenamento(() => {
-      if (usuario) sessionStorage.setItem(CHAVE, JSON.stringify(usuario))
-      else sessionStorage.removeItem(CHAVE)
-    })
-  }, [usuario])
+    let atual = true
+    api.eu().then(
+      (eu) => atual && setUsuario(eu),
+      (erro: unknown) => {
+        // 401 é só "não há sessão"; servidor fora do ar ou 5xx não pode passar por isso.
+        if (atual && !(erro instanceof ApiError && erro.status === 401)) {
+          setFalhaNaAbertura(erro instanceof Error ? erro.message : 'Não foi possível abrir sua sessão.')
+        }
+      },
+    ).finally(() => atual && setCarregando(false))
+    aoPerderASessao(() => setUsuario(null))
+    return () => {
+      atual = false
+      aoPerderASessao(undefined)
+    }
+  }, [tentativa])
 
-  const sessao = useMemo<Sessao>(
-    () => ({
+  const sessao = useMemo<Sessao>(() => {
+    async function encerrar() {
+      try {
+        await api.sair()
+        setSaidaPendente(null)
+      } catch (erro) {
+        // 401: a sessão já não valia, então não há o que encerrar.
+        setSaidaPendente(erro instanceof ApiError && erro.status === 401 ? null : SAIDA_NAO_CONFIRMADA)
+      }
+    }
+    return {
       usuario,
-      entrar: async (email, senha) => setUsuario((await api.entrar(email, senha)).usuario),
-      sair: () => setUsuario(null),
-    }),
-    [usuario],
-  )
+      carregando,
+      falhaNaAbertura,
+      recarregar: () => {
+        setCarregando(true)
+        setFalhaNaAbertura(null)
+        setTentativa((n) => n + 1)
+      },
+      saidaPendente,
+      entrar: async (email, senha) => {
+        setUsuario(await api.entrar(email, senha))
+        setFalhaNaAbertura(null)
+        setSaidaPendente(null)
+      },
+      sair: async () => {
+        // Os dados somem da tela mesmo se o servidor não confirmar (a tela de entrada avisa), mas só depois
+        // da resposta: sair da página antes dela cancelaria o pedido e deixaria a sessão aberta.
+        await encerrar()
+        setUsuario(null)
+      },
+      definirUsuario: setUsuario,
+    }
+  }, [usuario, carregando, falhaNaAbertura, saidaPendente])
 
   return <SessaoContext value={sessao}>{children}</SessaoContext>
 }

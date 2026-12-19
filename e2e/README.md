@@ -10,12 +10,16 @@ npm run browsers
 npm test
 ```
 
-Os testes sobem o backend e o frontend sozinhos e param os dois no fim. O backend precisa de um Oracle local descartável no ar (`docker compose up -d --wait` em `backend`) e das variáveis `ORACLE_URL` (com `localhost`), `ORACLE_USER` e `ORACLE_PASSWORD` no terminal que roda os testes, mais `E2E_ORACLE_DESCARTAVEL=sim`, que confirma que o banco pode receber o seed e ser alterado. Sem isso, ou com um Oracle que não seja de `localhost`, os testes recusam rodar. O backend de teste sobe com um ambiente montado do zero (`backend.mjs`), então configuração de datasource ou de pool herdada do terminal não chega a ele. O perfil `dev` carrega os usuários de teste num banco vazio. Cada teste desfaz o que grava. Se as portas 8080 ou 5173 estiverem ocupadas, use `E2E_API_PORT` e `E2E_WEB_PORT`. O Edge entra na rodada quando está instalado. `CAPTURAS=<pasta> npm test` grava também as capturas das telas.
+Os testes sobem o backend e o frontend sozinhos e param os dois no fim. O backend precisa de um Oracle local descartável no ar (`docker compose up -d --wait` em `backend`) e das variáveis `ORACLE_URL` (com `localhost`), `ORACLE_USER` e `ORACLE_PASSWORD` no terminal que roda os testes, mais `E2E_ORACLE_DESCARTAVEL=sim`, que confirma que o banco pode receber o seed e ser alterado. Sem isso, ou com um Oracle que não seja de `localhost`, os testes recusam rodar. O backend de teste sobe com um ambiente montado do zero (`backend.mjs`), então configuração de datasource ou de pool herdada do terminal não chega a ele. O perfil `dev` carrega os usuários de teste num banco vazio. Cada teste desfaz o que grava, menos os cadastros (veja abaixo). O backend de teste ganha `FINTECH_ORIGEM_DO_FRONT` apontando para o front dos testes e grava o log em `e2e/backend.log`; o teste de relembrar senha lê o link dali. Os cadastros dos testes ficam no banco: recrie o Oracle descartável de vez em quando. Se as portas 8080 ou 5173 estiverem ocupadas, use `E2E_API_PORT` e `E2E_WEB_PORT`. O Edge entra na rodada quando está instalado. `CAPTURAS=<pasta> npm test` grava também as capturas das telas.
 
 ## Conferência manual
 
-1. Entre com `admin@fintech.com` e confira o painel.
-2. Crie uma despesa, edite o valor e exclua.
-3. Pare o backend e abra outra página: deve aparecer o erro com "Tentar de novo".
-4. Estreite a janela até o tamanho de um celular e use o menu.
-5. Percorra uma tela só com Tab, Enter e Esc.
+1. Crie uma conta em Criar conta, saia e entre de novo; um e-mail ou senha errados mostram a mesma mensagem.
+2. Em Perfil, altere a senha (atual, nova e confirmação) e entre com a nova.
+3. Em Esqueci minha senha, peça o link, copie-o do log do backend e troque a senha; abrir o mesmo link outra vez deve falhar.
+4. Com duas contas, uma não vê as transações da outra.
+5. Entre com `admin@fintech.com` e confira o painel.
+6. Crie uma despesa, edite o valor e exclua.
+7. Pare o backend e abra outra página: deve aparecer o erro com "Tentar de novo".
+8. Estreite a janela até o tamanho de um celular e use o menu.
+9. Percorra uma tela só com Tab, Enter e Esc.

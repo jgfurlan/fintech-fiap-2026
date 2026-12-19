@@ -83,8 +83,7 @@ class OracleRepositoryTest {
     @Test
     void emailIsUnique(CapturedOutput log) {
         usuarios.saveAndFlush(Dados.usuario());
-        Usuario repetido = new Usuario("Outra Pessoa", "marina.souza@example.org", "senha2026",
-                "999.888.777-66", null, null);
+        Usuario repetido = Dados.usuario();
 
         assertThatThrownBy(() -> usuarios.saveAndFlush(repetido))
                 .isInstanceOf(DataIntegrityViolationException.class);

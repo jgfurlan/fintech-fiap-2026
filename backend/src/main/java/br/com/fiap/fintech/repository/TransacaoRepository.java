@@ -5,10 +5,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
-    List<Transacao> findByUsuarioId(Long usuarioId);
     List<Transacao> findByUsuarioIdOrderByDataDesc(Long usuarioId);
-    List<Transacao> findByCategoriaId(Long categoriaId);
+
+    /** O dono faz parte da busca: a transação de outro usuário é igual a uma que não existe. */
+    Optional<Transacao> findByIdAndUsuarioId(Long id, Long usuarioId);
 }

@@ -38,7 +38,7 @@ for (const [nome, viewport] of [
     await page.getByRole('heading', { name: 'Transporte' }).waitFor()
     await foto('categorias')
     await abrirPagina(page, 'Perfil')
-    await page.getByRole('main').locator('dl').waitFor()
+    await page.getByRole('heading', { name: 'Alterar senha' }).waitFor()
     await foto('perfil')
 
     await page.route('**/api/**', (rota) => rota.abort())

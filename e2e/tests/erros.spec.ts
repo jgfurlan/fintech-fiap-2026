@@ -39,11 +39,15 @@ test('login com a API fora não entra', async ({ page }) => {
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
   await expect(page).toHaveURL('/login')
+
+  await page.unroute('**/api/**')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible()
 })
 
 test('resposta fora do formato vira erro na tela, sem carregar para sempre', async ({ page }) => {
   await entrar(page)
-  await page.route('**/api/transacoes/usuario/*', (rota) => rota.fulfill({ json: null }))
+  await page.route('**/api/me/transacoes', (rota) => rota.fulfill({ json: null }))
   await abrirPagina(page, 'Transações')
   await expect(page.getByRole('alert')).toContainText('resposta inválida')
   await expect(page.getByText('Carregando transações...')).toHaveCount(0)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useSessao } from '../auth/context'
-import { Falha } from '../components/Aviso'
+import { Carregando, Falha } from '../components/Aviso'
 import Campo from '../components/Campo'
 import Icone, { type NomeIcone } from '../components/Icone'
 import Marca from '../components/Marca'
@@ -29,7 +29,7 @@ function Paisagem() {
 
 export default function Login() {
   useTitulo('Entrar')
-  const { usuario, entrar } = useSessao()
+  const { usuario, carregando, entrar, sair, saidaPendente } = useSessao()
   const { state } = useLocation() as { state: { de?: string } | null }
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -43,6 +43,7 @@ export default function Login() {
     () => entrar(email, senha),
   )
 
+  if (carregando) return <Carregando texto="Carregando..." />
   if (usuario) return <Navigate to={state?.de ?? '/'} replace />
 
   return (
@@ -74,6 +75,7 @@ export default function Login() {
       <div className="grid content-center justify-items-center p-4 lg:p-12">
         <div className="panel grid w-full max-w-md gap-5 lg:p-8">
           <h1 className="text-xl font-semibold">Entrar na sua conta</h1>
+          {saidaPendente && <Falha mensagem={saidaPendente} aoTentar={() => void sair()} />}
           {falha && <Falha mensagem={falha} />}
           <form noValidate onSubmit={(e) => void aoEnviar(e)} className="grid gap-4">
             <Campo id="email" rotulo="E-mail" erro={erros.email}>
@@ -98,6 +100,14 @@ export default function Login() {
               {enviando ? 'Entrando...' : 'Entrar'}
             </button>
           </form>
+          <p className="flex flex-wrap justify-between gap-2 text-sm">
+            <Link to="/esqueci-senha" className="link">
+              Esqueci minha senha
+            </Link>
+            <Link to="/cadastro" className="link">
+              Criar conta
+            </Link>
+          </p>
         </div>
       </div>
     </main>

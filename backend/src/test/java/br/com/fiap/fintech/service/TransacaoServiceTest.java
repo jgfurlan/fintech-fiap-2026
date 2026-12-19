@@ -68,9 +68,9 @@ class TransacaoServiceTest {
         when(usuarios.findById(1L)).thenReturn(Optional.of(usuario));
         when(categorias.findById(2L)).thenReturn(Optional.of(saude));
         TransacaoCreateDTO dto = new TransacaoCreateDTO("Troco", new BigDecimal("0.005"), null,
-                TipoTransacao.DESPESA, 1L, 2L, null);
+                TipoTransacao.DESPESA, 2L, null);
 
-        assertThatThrownBy(() -> service.criar(dto)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.criar(1L, dto)).isInstanceOf(BusinessException.class);
         verify(transacoes, never()).save(org.mockito.ArgumentMatchers.any());
     }
 }
