@@ -3,8 +3,7 @@
 //                 node scripts/empacotar.mjs --conferir arquivo.zip
 // Funciona igual no macOS e no Windows: usa o tar de cada sistema (bsdtar) para criar e listar o ZIP.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -53,35 +52,42 @@ function fontesDaEntrega(raiz) {
   const arquivos = resultado.stdout.split('\0').filter(Boolean)
   const achados = proibidos(arquivos)
   if (achados.length > 0) throw new Error(`Há caminhos proibidos entre os arquivos versionados:\n${achados.slice(0, 20).join('\n')}`)
+  for (const arquivo of arquivos) recusarLinks(raiz, arquivo)
   return arquivos
 }
 
+/** copyFileSync segue links: um link no arquivo ou numa pasta-pai poria conteúdo não versionado sob um nome permitido. */
+function recusarLinks(raiz, arquivo) {
+  const partes = arquivo.split('/')
+  for (let i = 1; i <= partes.length; i++) {
+    const caminho = join(raiz, ...partes.slice(0, i))
+    if (lstatSync(caminho).isSymbolicLink()) throw new Error(`Link simbólico na entrega: ${partes.slice(0, i).join('/')}`)
+  }
+}
+
 /**
- * Monta o ZIP numa pasta temporária exclusiva, confere e só então o move para `saida`.
- * Se algo falhar, a saída e o ZIP anterior ficam como estavam.
+ * Monta tudo numa pasta exclusiva dentro da própria saída (mesmo volume, então o rename é atômico),
+ * confere o ZIP e só então o põe no nome final. Se algo falhar, a saída fica como estava.
  */
 export function gerarZip(raiz, saida) {
   const arquivos = fontesDaEntrega(raiz)
-  const temporaria = mkdtempSync(join(tmpdir(), 'empacotar-'))
+  mkdirSync(saida, { recursive: true })
+  const area = mkdtempSync(join(saida, '.empacotar-'))
   try {
-    const pasta = join(temporaria, 'fintech-fiap-2026')
+    const pasta = join(area, 'fintech-fiap-2026')
     for (const arquivo of arquivos) {
       const destino = join(pasta, ...arquivo.split('/'))
       mkdirSync(dirname(destino), { recursive: true })
       copyFileSync(join(raiz, ...arquivo.split('/')), destino)
     }
-    const zip = join(temporaria, NOME_DO_ZIP)
-    rodar('tar', ['-a', '-c', '-f', zip, '-C', temporaria, 'fintech-fiap-2026'])
+    const zip = join(area, NOME_DO_ZIP)
+    rodar('tar', ['-a', '-c', '-f', zip, '-C', area, 'fintech-fiap-2026'])
     const caminhos = conferir(zip)
-    mkdirSync(saida, { recursive: true })
     const final = join(saida, NOME_DO_ZIP)
-    // Copia para um nome provisório na própria saída e renomeia: o rename não atravessa volumes.
-    const provisorio = `${final}.novo`
-    copyFileSync(zip, provisorio)
-    renameSync(provisorio, final)
+    renameSync(zip, final)
     return { final, entradas: caminhos.length }
   } finally {
-    rmSync(temporaria, { recursive: true, force: true })
+    rmSync(area, { recursive: true, force: true })
   }
 }
 

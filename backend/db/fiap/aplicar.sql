@@ -12,6 +12,14 @@ SET SERVEROUTPUT ON
 DECLARE
   achados NUMBER := 0;
 BEGIN
+  -- V1-V3 usam nomes sem schema: precisam cair na conta da sessão, não num CURRENT_SCHEMA herdado
+  -- (ALTER SESSION SET CURRENT_SCHEMA), e a checagem abaixo olha só a conta da sessão.
+  IF SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') <> SYS_CONTEXT('USERENV', 'SESSION_USER') THEN
+    RAISE_APPLICATION_ERROR(-20002, 'CURRENT_SCHEMA difere da conta da sessão; nada foi criado.');
+  END IF;
+  -- O destino sai no log sem o nome da conta.
+  DBMS_OUTPUT.PUT_LINE('destino: servidor=' || SYS_CONTEXT('USERENV', 'SERVER_HOST') ||
+    ' banco=' || SYS_CONTEXT('USERENV', 'DB_NAME') || ' servico=' || SYS_CONTEXT('USERENV', 'SERVICE_NAME'));
   FOR o IN (
     SELECT object_type || ' ' || object_name AS descricao FROM user_objects
      WHERE REGEXP_LIKE(object_name, '^(T|SQ|IX|PK|UN|FK|CK)_FIN_')

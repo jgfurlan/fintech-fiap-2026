@@ -94,10 +94,15 @@ Abra um CMD novo e confira: `java -version` deve mostrar 21 e `node -v` deve com
 
 Obtenha o projeto. Com o ZIP, extraia-o (botão direito, Extrair tudo) ou rode `tar -xf fintech-fiap-2026.zip`; com o repositório, rode `git clone https://github.com/jgfurlan/fintech-fiap-2026.git`. Nos dois casos sobra uma pasta `fintech-fiap-2026`; abra o CMD 1 dentro dela.
 
-CMD 1, banco e backend. Na primeira vez, copie o `.env`, abra no Bloco de Notas, preencha `ORACLE_PASSWORD` (letras e números, começando por letra) e salve:
+CMD 1, banco e backend, aberto na pasta `fintech-fiap-2026`. Entre em `backend` (nas próximas vezes, comece daqui):
 
 ```bat
 cd backend
+```
+
+Na primeira vez, copie o `.env`, abra no Bloco de Notas, preencha `ORACLE_PASSWORD` (letras e números, começando por letra) e salve:
+
+```bat
 copy .env.example .env
 notepad .env
 ```
@@ -135,7 +140,7 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
 - O Hibernate só confere o schema (`ddl-auto=validate`); ele não cria nem altera nada.
-- As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1, o [V2](backend/db/V2__cadastro_sem_cpf.sql) e o [V3](backend/db/V3__quadro5.sql), nessa ordem e uma vez cada, rode o script de dados se quiser, e defina as três variáveis. Sem o V3, o backend não sobe (o `validate` acusa o que falta) e o script de dados falha. O V3 apaga as colunas de CPF e telefone e o que havia nelas: a aplicação não usa mais esses dados.
+- As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, crie o schema com o [aplicar.sql](backend/db/fiap/aplicar.sql) (veja [Rodar na Oracle da FIAP](#rodar-na-oracle-da-fiap)), que roda o V1, o V2 e o V3 uma vez cada e recusa a conta que já tenha objetos `FIN`; rode o script de dados se quiser, e defina as três variáveis. Sem o V3, o backend não sobe (o `validate` acusa o que falta) e o script de dados falha. O V3 apaga as colunas de CPF e telefone e o que havia nelas: a aplicação não usa mais esses dados.
 - No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. O Docker local aplica o [V2](backend/db/V2__cadastro_sem_cpf.sql) sozinho: ele torna o CPF opcional e troca por um valor inutilizável toda senha que não seja um hash `v1$`. Num banco antigo, as contas existentes não entram mais; a pessoa recupera o acesso por "Esqueci minha senha" (o link sai no log) ou você recria o banco local com `docker compose down -v`. O [V3](backend/db/V3__quadro5.sql) também é aplicado sozinho, na próxima subida do container, e mantém os lançamentos; como o banco já tem usuários, os dados de exemplo novos (investimentos, objetivos) só aparecem num banco recriado.
 
 ## Variáveis de ambiente
@@ -404,7 +409,22 @@ O app também roda na instância Oracle da FIAP (`oracle.fiap.com.br`, porta `15
 
    Sucesso: termina com `Schema da Fintech criado.`. Sem o `sqlplus`, abra o `aplicar.sql` no SQL Developer e rode-o como script (F5).
 2. No terminal que vai rodar o backend, defina `ORACLE_URL`, `ORACLE_USER` (o seu RM) e `ORACLE_PASSWORD` (a sua senha). Nunca grave isso em arquivo versionado. A URL depende de como a FIAP identifica o banco da sua conta: com nome de serviço, `jdbc:oracle:thin:@//oracle.fiap.com.br:1521/SERVICO`; com SID, `jdbc:oracle:thin:@oracle.fiap.com.br:1521:SID`. Use o nome que a FIAP informa.
-3. Suba o backend como em [Como rodar](#como-rodar-no-macos), sem o Docker. Com o perfil `dev` e um schema sem usuários, o backend carrega os usuários de teste.
+3. Suba o backend a partir de `backend`, sem carregar o `.env` local (ele sobrescreveria as variáveis do passo 2) e sem o Docker. Com o perfil `dev` e um schema sem usuários, o backend carrega os usuários de teste. No macOS, com as três variáveis já exportadas:
+
+   ```bash
+   cd backend
+   export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+
+   No CMD, com as variáveis definidas por `set ORACLE_URL=...`, `set ORACLE_USER=...` e `set ORACLE_PASSWORD=...`:
+
+   ```bat
+   cd backend
+   mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+
+   O frontend sobe como no passo do Terminal 2 (macOS) ou do CMD 2 (Windows).
 
 ## Empacotar a entrega
 

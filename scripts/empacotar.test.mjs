@@ -2,7 +2,7 @@
 // publicar nada se achar algum deles (pedido da Fase 7 do Grand Finale).
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -46,11 +46,6 @@ test('proibidos aponta cada caminho vetado, em qualquer caixa, e deixa passar o 
 
 test('gerarZip leva só arquivos versionados, mantém o .env.example e funciona com espaços no caminho', () => {
   const { pasta, raiz, saida } = repositorio(BASE, ['frontend/.npmrc', 'backend/app.log'])
-  // No Windows o TEMP costuma ficar na pasta do usuário, que pode ter espaço; no macOS e no Linux o tmpdir lê TMPDIR.
-  const tmpAntes = process.env.TMPDIR
-  const comEspaco = join(pasta, 'tmp com espaco')
-  mkdirSync(comEspaco)
-  process.env.TMPDIR = comEspaco
   try {
     const { final } = gerarZip(raiz, saida)
     assert.deepEqual(
@@ -58,10 +53,7 @@ test('gerarZip leva só arquivos versionados, mantém o .env.example e funciona 
       BASE.map((c) => `fintech-fiap-2026/${c}`).sort(),
     )
     assert.deepEqual(readdirSync(saida), ['fintech-fiap-2026.zip'])
-    assert.deepEqual(readdirSync(comEspaco), [])
   } finally {
-    if (tmpAntes === undefined) delete process.env.TMPDIR
-    else process.env.TMPDIR = tmpAntes
     rmSync(pasta, { recursive: true, force: true })
   }
 })
@@ -79,6 +71,45 @@ test('gerarZip recusa arquivo versionado proibido, não publica ZIP e preserva o
     } finally {
       rmSync(pasta, { recursive: true, force: true })
     }
+  }
+})
+
+test('gerarZip recusa link simbólico no arquivo ou na pasta-pai e não leva o conteúdo apontado', () => {
+  const { pasta, raiz, saida } = repositorio([...BASE, 'frontend/pacote/a.txt'])
+  try {
+    const fora = join(pasta, 'fora')
+    mkdirSync(fora)
+    writeFileSync(join(fora, 'a.txt'), 'segredo local')
+
+    // Pasta-pai trocada por link depois de versionada.
+    rmSync(join(raiz, 'frontend', 'pacote'), { recursive: true })
+    symlinkSync(fora, join(raiz, 'frontend', 'pacote'))
+    assert.throws(() => gerarZip(raiz, saida), /Link simbólico/)
+    assert.equal(existsSync(saida) ? readdirSync(saida).length : 0, 0)
+
+    // O próprio arquivo versionado trocado por link.
+    rmSync(join(raiz, 'frontend', 'pacote'))
+    mkdirSync(join(raiz, 'frontend', 'pacote'))
+    symlinkSync(join(fora, 'a.txt'), join(raiz, 'frontend', 'pacote', 'a.txt'))
+    assert.throws(() => gerarZip(raiz, saida), /Link simbólico/)
+    assert.equal(existsSync(saida) ? readdirSync(saida).length : 0, 0)
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
+  }
+})
+
+test('gerarZip que falha na conferência do ZIP não deixa sobras e preserva o ZIP e os arquivos de terceiros', () => {
+  const { pasta, raiz, saida } = repositorio(BASE.filter((c) => c !== 'README.md'))
+  try {
+    mkdirSync(saida)
+    writeFileSync(join(saida, 'fintech-fiap-2026.zip'), 'zip anterior')
+    writeFileSync(join(saida, 'fintech-fiap-2026.zip.novo'), 'arquivo de outra pessoa')
+    assert.throws(() => gerarZip(raiz, saida), /Falta README\.md/)
+    assert.deepEqual(readdirSync(saida).sort(), ['fintech-fiap-2026.zip', 'fintech-fiap-2026.zip.novo'])
+    assert.equal(readFileSync(join(saida, 'fintech-fiap-2026.zip'), 'utf8'), 'zip anterior')
+    assert.equal(readFileSync(join(saida, 'fintech-fiap-2026.zip.novo'), 'utf8'), 'arquivo de outra pessoa')
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
   }
 })
 

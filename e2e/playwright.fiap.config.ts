@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Rodada única de conferência contra a Oracle da FIAP: só o login e o Início, só com a conta do seed
-// e sem nenhum cadastro. A suíte normal (playwright.config.ts) segue recusando qualquer Oracle que
+// Rodada única de conferência contra a Oracle da FIAP: só tests/fiap.spec.ts (login e Início, só com a
+// conta do seed, sem cadastro nem lançamento). A suíte normal (playwright.config.ts) segue recusando qualquer Oracle que
 // não seja descartável e local.
 process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=2048`.trim()
 
@@ -19,25 +19,10 @@ if (process.env.E2E_ORACLE_FIAP !== 'sim' || !destinoFiap) {
   )
 }
 
-// Os testes que não cadastram conta nem gravam lançamento. Ficam de fora os que criam conta
-// (login.spec.ts: "senha errada…" e "e-mail inexistente…"; painel.spec.ts: "conta nova…") e os
-// atalhos do painel, que abrem formulários.
-const SEM_ESCRITA = [
-  'rota protegida pede login',
-  'depois de sair, voltar no histórico',
-  'se o servidor não confirma o sair',
-  'campos vazios ganham mensagem',
-  'o botão do olho',
-  'quem já entrou não vê o login',
-  'depois de sair, o cookie antigo',
-  'o cookie de sessão muda',
-  'mostra os seis itens',
-]
-
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['login.spec.ts', 'painel.spec.ts'],
-  grep: new RegExp(SEM_ESCRITA.join('|')),
+  // Um único arquivo, escrito para não gravar nada; argumentos a mais do test:fiap só estreitam a escolha.
+  testMatch: 'fiap.spec.ts',
   workers: 1,
   retries: 0,
   reporter: [['list']],
