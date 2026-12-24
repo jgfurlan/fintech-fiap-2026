@@ -165,55 +165,52 @@ const backend = spawn(process.execPath, ['backend.mjs'], {
   stdio: 'ignore',
   detached: process.platform !== 'win32',
 })
-const encerrado = new Promise((resolve) => backend.once('close', resolve))
-const grupoVivo = () => {
-  if (process.platform === 'win32') return backend.exitCode === null
+
+// Maven, Java, Vite e o navegador são netos dos processos lançados aqui: sinaliza o grupo todo e espera
+// o líder fechar e o grupo inteiro sumir, mesmo se o líder já tiver saído. Devolve false se algo sobrou.
+const grupoVivo = (proc) => {
+  if (!proc?.pid) return false
+  if (process.platform === 'win32') return proc.exitCode === null
   try {
-    process.kill(-backend.pid, 0)
+    process.kill(-proc.pid, 0)
     return true
   } catch {
     return false
   }
 }
-const sinalizar = (sinal) => {
+const sinalizar = (proc, sinal) => {
+  if (!proc?.pid) return
   try {
-    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(backend.pid), '/T', '/F'], { stdio: 'ignore' })
-    else process.kill(-backend.pid, sinal)
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' })
+    else process.kill(-proc.pid, sinal)
   } catch {
     // o grupo já acabou
   }
+}
+async function pararGrupo(proc) {
+  if (!grupoVivo(proc)) return true
+  sinalizar(proc, 'SIGTERM')
+  for (let i = 0; i < 60 && grupoVivo(proc); i++) await dormir(500)
+  if (grupoVivo(proc)) {
+    sinalizar(proc, 'SIGKILL')
+    for (let i = 0; i < 20 && grupoVivo(proc); i++) await dormir(500)
+  }
+  return !grupoVivo(proc)
 }
 
-// Maven e Java são netos deste processo: sinaliza o grupo todo e espera o wrapper fechar o log e o grupo
-// inteiro sumir. Devolve false se algo sobrou ou a porta ainda responde; aí a rodada não conta como sucesso.
-async function pararBackend() {
-  sinalizar('SIGTERM')
-  await Promise.race([encerrado, dormir(30000)])
-  for (let i = 0; i < 30 && grupoVivo(); i++) await dormir(500)
-  if (grupoVivo()) {
-    sinalizar('SIGKILL')
-    for (let i = 0; i < 20 && grupoVivo(); i++) await dormir(500)
-  }
-  return !grupoVivo() && !(await responde())
-}
 let teste
-// O navegador e o Vite descendem do npm: o mesmo grupo é sinalizado e esperado antes do backend.
-async function pararTeste() {
-  if (!teste || teste.exitCode !== null || teste.signalCode !== null) return
-  try {
-    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(teste.pid), '/T', '/F'], { stdio: 'ignore' })
-    else process.kill(-teste.pid, 'SIGTERM')
-  } catch {
-    // o grupo já acabou
-  }
-  await Promise.race([new Promise((resolve) => teste.once('close', resolve)), dormir(15000)])
+// Primeiro o teste, depois o backend, e a porta por último; false se qualquer processo próprio restou.
+async function pararTudo() {
+  const testeParou = await pararGrupo(teste)
+  const backendParou = await pararGrupo(backend)
+  return testeParou && backendParou && !(await responde())
 }
 let parando = false
 for (const sinal of ['SIGINT', 'SIGTERM']) {
   process.on(sinal, () => {
     if (parando) return
     parando = true
-    pararTeste().then(pararBackend).finally(() => process.exit(130))
+    pararTudo().finally(() => process.exit(130))
   })
 }
 
@@ -225,10 +222,11 @@ const apiSemErro = () => fetch(urlApi).then((r) => r.status < 500, () => false)
 let status = 1
 try {
   let pronto = false
-  for (let i = 0; i < 120 && !pronto && backend.exitCode === null; i++) {
+  for (let i = 0; i < 120 && !pronto && !parando && backend.exitCode === null; i++) {
     pronto = subiu() && (await apiSemErro())
     if (!pronto) await dormir(2000)
   }
+  if (parando) throw new Error('Interrompido antes de iniciar os testes.')
   if (!pronto || backend.exitCode !== null) throw new Error('O backend desta rodada não subiu; veja backend.log na pasta da rodada.')
 
   const { ORACLE_USER: _u, ORACLE_PASSWORD: _s, ...semSegredo } = process.env
@@ -254,8 +252,8 @@ try {
 } catch (erro) {
   console.error(erro.message)
 } finally {
-  await pararTeste()
-  const limpo = await pararBackend()
+  if (parando) status = 130
+  const limpo = await pararTudo()
   console.log(`Backend parado e porta ${portaApi} ${limpo ? 'livre' : 'AINDA OCUPADA ou processo sobrando'}.`)
   if (!limpo) status = 3
 }
