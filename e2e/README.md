@@ -14,7 +14,7 @@ Os testes sobem o backend e o frontend sozinhos e param os dois no fim. O backen
 
 ## Rodada na Oracle da FIAP
 
-`npm run test:fiap` roda só `tests/fiap.spec.ts` (3 testes de login e Início, em `playwright.fiap.config.ts`) contra a Oracle da FIAP, depois de criar o schema com `backend/db/fiap/aplicar.sql`. Exige `ORACLE_URL` apontando para `oracle.fiap.com.br:1521`, `ORACLE_USER`, `ORACLE_PASSWORD` e `E2E_ORACLE_FIAP=sim`; com outro destino recusa rodar. O backend de teste escuta só em `127.0.0.1` e carrega o seed (só nas tabelas `T_FIN_*`). Ficam de fora os testes que criam conta ou gravam lançamento, então a rodada não deixa dados além do seed.
+`npm run test:fiap` roda só `tests/login-e-inicio.spec.ts` (3 testes de login e Início, em `playwright.fiap.config.ts`) contra a Oracle da FIAP, depois de criar o schema com `backend/db/fiap/aplicar.sql`. Exige `ORACLE_URL` apontando para `oracle.fiap.com.br:1521`, `ORACLE_USER`, `ORACLE_PASSWORD` e `E2E_ORACLE_FIAP=sim`; com outro destino recusa rodar. O backend de teste escuta só em `127.0.0.1` e carrega o seed (só nas tabelas `T_FIN_*`). Ficam de fora os testes que criam conta ou gravam lançamento, então a rodada não deixa dados além do seed.
 
 ## Conferência manual
 

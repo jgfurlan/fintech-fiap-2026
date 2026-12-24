@@ -1,6 +1,7 @@
-// Intenção (rodada na Oracle da FIAP): login, rota protegida, sair e o Início do mês, só com a conta
-// do seed. Nenhum teste deste arquivo cadastra conta nem grava lançamento, porque playwright.fiap.config.ts
-// roda só este arquivo contra um banco que não é descartável. Quem acrescentar um teste aqui não pode escrever.
+// Intenção: rota protegida, sair e o Início do mês (Quadro 5), só com a conta do seed. Nenhum teste
+// deste arquivo cadastra conta nem grava lançamento: a suíte normal e playwright.fiap.config.ts (a
+// rodada na Oracle da FIAP, que não é descartável) rodam este mesmo arquivo. Quem acrescentar um
+// teste aqui não pode escrever.
 import { expect, test } from '@playwright/test'
 import { ADMIN, entrar } from './apoio'
 

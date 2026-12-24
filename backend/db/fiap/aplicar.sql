@@ -10,6 +10,8 @@
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 WHENEVER OSERROR EXIT FAILURE
 SET SERVEROUTPUT ON
+-- O &1 abaixo precisa da substituição ligada, mesmo que a sessão a tenha desligado.
+SET DEFINE ON
 
 DECLARE
   achados NUMBER := 0;
@@ -38,9 +40,26 @@ BEGIN
 END;
 /
 
-@&1/V1__schema.sql
-@&1/V2__cadastro_sem_cpf.sql
-@&1/V3__quadro5.sql
+@"&1/V1__schema.sql"
+@"&1/V2__cadastro_sem_cpf.sql"
+@"&1/V3__quadro5.sql"
 
-PROMPT Schema da Fintech criado. Nenhuma tabela TB_* foi tocada.
+-- A frase de sucesso só sai se o schema existe de fato: sem conexão, o sqlplus ignora os comandos
+-- seguintes (SP2-0640) sem mudar o status de saída, e um PROMPT fixo mentiria.
+BEGIN
+  DECLARE
+    tabelas NUMBER;
+    sequencias NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO tabelas FROM user_tables
+     WHERE table_name IN ('T_FIN_USUARIO', 'T_FIN_CATEGORIA', 'T_FIN_TRANSACAO', 'T_FIN_INVESTIMENTO', 'T_FIN_OBJETIVO');
+    SELECT COUNT(*) INTO sequencias FROM user_sequences
+     WHERE sequence_name IN ('SQ_FIN_USUARIO', 'SQ_FIN_CATEGORIA', 'SQ_FIN_TRANSACAO', 'SQ_FIN_INVESTIMENTO', 'SQ_FIN_OBJETIVO');
+    IF tabelas <> 5 OR sequencias <> 5 THEN
+      RAISE_APPLICATION_ERROR(-20003, 'O schema da Fintech ficou incompleto.');
+    END IF;
+    DBMS_OUTPUT.PUT_LINE('Schema da Fintech criado. Nenhuma tabela TB_* foi tocada.');
+  END;
+END;
+/
 EXIT
