@@ -1,6 +1,6 @@
 const CAMINHOS = {
   inicio: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
-  transacoes: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+  alvo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
   categorias: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01',
   perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
   sair: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',

@@ -43,7 +43,7 @@ class ApiCorsTests {
 
     @Test
     void otherOriginIsRefused() throws Exception {
-        mvc.perform(options("/api/me/transacoes")
+        mvc.perform(options("/api/me/gastos")
                         .header(HttpHeaders.ORIGIN, "http://localhost:3000")
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "DELETE"))
                 .andExpect(status().isForbidden())

@@ -1,7 +1,7 @@
 // Intenção (pedido do front novo): 404, página de erro, falha da API na tela e nada de dado
 // falso ou senha guardados no navegador.
 import { expect, test } from '@playwright/test'
-import { abrirPagina, ADMIN, entrar, quebrarDesenho } from './apoio'
+import { abrirPagina, ADMIN, entrar, linhas, quebrarDesenho } from './apoio'
 
 test('endereço desconhecido mostra a 404', async ({ page }) => {
   await page.goto('/nao-existe')
@@ -13,12 +13,12 @@ test('endereço desconhecido mostra a 404', async ({ page }) => {
 test('API fora do ar vira erro na tela, sem dados, e dá para tentar de novo', async ({ page }) => {
   await entrar(page)
   await page.route('**/api/**', (rota) => rota.abort())
-  await abrirPagina(page, 'Transações')
+  await abrirPagina(page, 'Gastos')
   await expect(page.getByRole('alert')).toContainText('Não foi possível falar com o servidor')
-  await expect(page.getByRole('row')).toHaveCount(0)
+  await expect(linhas(page, 'gastos')).toHaveCount(0)
   await page.unroute('**/api/**')
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
-  await expect(page.getByRole('row').filter({ hasText: 'Cinema com Pipoca' })).toBeVisible()
+  await expect(linhas(page, 'gastos').filter({ hasText: 'Cinema com pipoca' })).toBeVisible()
 })
 
 test('erro 500 não mostra a mensagem interna do servidor', async ({ page }) => {
@@ -47,10 +47,10 @@ test('login com a API fora não entra', async ({ page }) => {
 
 test('resposta fora do formato vira erro na tela, sem carregar para sempre', async ({ page }) => {
   await entrar(page)
-  await page.route('**/api/me/transacoes', (rota) => rota.fulfill({ json: null }))
-  await abrirPagina(page, 'Transações')
+  await page.route('**/api/me/gastos', (rota) => rota.fulfill({ json: null }))
+  await abrirPagina(page, 'Gastos')
   await expect(page.getByRole('alert')).toContainText('resposta inválida')
-  await expect(page.getByText('Carregando transações...')).toHaveCount(0)
+  await expect(page.getByText('Carregando gastos...')).toHaveCount(0)
 })
 
 test('login com resposta fora do formato avisa e não entra', async ({ page }) => {

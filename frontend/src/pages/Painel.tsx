@@ -6,7 +6,7 @@ import Cabecalho from '../components/Cabecalho'
 import Icone, { type NomeIcone } from '../components/Icone'
 import { useDados } from '../hooks/useDados'
 import { api } from '../services/api'
-import { formatarData, formatarMoeda } from '../utils/format'
+import { formatarDataHora, formatarMoeda } from '../utils/format'
 
 // Todas passam de 3:1 contra surface; a legenda repete nome e valor, então a cor não é o único sinal.
 const CORES = ['#e091ae', '#9a9cf0', '#6fd6a3', '#f2c879', '#79c8f2', '#b6b5c8']
@@ -64,17 +64,24 @@ function Distribuicao({ gastos, total }: { gastos: [string, number][]; total: nu
 
 export default function Painel() {
   const usuario = useUsuario()
-  const carregar = useCallback(() => api.resumo(), [])
+  const carregar = useCallback(() => api.painel(), [])
   const { dados, erro, recarregar } = useDados(carregar)
-  const gastos = dados && Object.entries(dados.despesasPorCategoria).sort((a, b) => b[1] - a[1])
+  const gastos = dados && Object.entries(dados.gastosPorCategoria).sort((a, b) => b[1] - a[1])
+  const ultimo = dados?.ultimoGasto
 
   return (
     <>
-      <Cabecalho titulo={`Olá, ${usuario.nome.split(' ')[0]}`} subtitulo="Que bom te ver por aqui." nomeDaAba="Início">
-        <Link to="/transacoes" state={{ nova: true }} className="btn-primary">
-          <Icone nome="mais" />
-          Nova transação
-        </Link>
+      <Cabecalho titulo={`Olá, ${usuario.nome.split(' ')[0]}`} subtitulo={`${usuario.nome}, este é o seu mês até agora.`} nomeDaAba="Início">
+        <div className="flex flex-wrap gap-3">
+          <Link to="/receitas" state={{ novo: true }} className="btn-secondary">
+            <Icone nome="mais" />
+            Nova receita
+          </Link>
+          <Link to="/gastos" state={{ novo: true }} className="btn-primary">
+            <Icone nome="mais" />
+            Novo gasto
+          </Link>
+        </div>
       </Cabecalho>
 
       {erro && <Falha mensagem={erro} aoTentar={recarregar} />}
@@ -83,49 +90,40 @@ export default function Painel() {
       {dados && gastos && (
         <>
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Indicador titulo="Saldo" valor={formatarMoeda(dados.saldoAtual)} detalhe="entradas menos saídas" icone="carteira" />
-            <Indicador titulo="Entradas" valor={formatarMoeda(dados.totalReceitas)} detalhe="todo o período" icone="entrada" cor="text-positive" />
-            <Indicador titulo="Saídas" valor={formatarMoeda(dados.totalDespesas)} detalhe="todo o período" icone="saida" cor="text-negative" />
-            <Indicador titulo="Transações" valor={String(dados.quantidadeTransacoes)} detalhe="registradas" icone="transacoes" />
+            <Indicador titulo="Recebimentos do mês" valor={formatarMoeda(dados.recebimentosDoMes)} detalhe="receitas deste mês" icone="entrada" cor="text-positive" />
+            <Indicador titulo="Gastos do mês" valor={formatarMoeda(dados.gastosDoMes)} detalhe="gastos deste mês" icone="saida" cor="text-negative" />
+            <Indicador titulo="Saldo do mês" valor={formatarMoeda(dados.saldoDoMes)} detalhe="recebimentos menos gastos" icone="carteira" />
+            <Indicador titulo="Total investido" valor={formatarMoeda(dados.totalInvestido)} detalhe="todos os investimentos" icone="grafico" />
           </ul>
 
           <div className="grid items-start gap-4 lg:grid-cols-2">
-            <section className="panel grid gap-3" aria-labelledby="recentes">
+            <section className="panel grid gap-3" aria-labelledby="ultimo-gasto">
               <div className="flex items-center justify-between gap-3">
-                <h2 id="recentes" className="font-semibold">
-                  Transações recentes
+                <h2 id="ultimo-gasto" className="font-semibold">
+                  Último gasto
                 </h2>
-                <Link to="/transacoes" className="link inline-flex min-h-6 items-center text-sm">
-                  Ver todas
+                <Link to="/gastos" className="link inline-flex min-h-6 items-center text-sm">
+                  Ver gastos
                 </Link>
               </div>
-              {dados.ultimasTransacoes.length === 0 ? (
-                <p className="text-muted">Nenhuma transação ainda.</p>
+              {ultimo ? (
+                <div className="wrap-anywhere">
+                  <p className="font-medium">{ultimo.descricao ?? ultimo.categoriaNome}</p>
+                  <p className="text-sm text-muted">
+                    {ultimo.categoriaNome} · {formatarDataHora(ultimo.dataHora)}
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold text-negative">{formatarMoeda(ultimo.valor)}</p>
+                </div>
               ) : (
-                <ul className="divide-y divide-line">
-                  {dados.ultimasTransacoes.map((t) => (
-                    <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <span className="min-w-0 flex-1 basis-40 wrap-anywhere">
-                        <span className="block text-sm font-medium">{t.descricao}</span>
-                        <span className="block text-xs text-muted">
-                          {t.categoriaNome} · {formatarData(t.data)}
-                        </span>
-                      </span>
-                      <span className={`shrink-0 text-sm font-semibold ${t.tipo === 'RECEITA' ? 'text-positive' : 'text-negative'}`}>
-                        {t.tipo === 'RECEITA' ? '+ ' : '- '}
-                        {formatarMoeda(t.valor)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <p className="text-muted">Nenhum gasto registrado ainda.</p>
               )}
             </section>
 
             <section className="panel grid gap-4" aria-labelledby="distribuicao">
               <h2 id="distribuicao" className="font-semibold">
-                Distribuição dos gastos
+                Gastos do mês por categoria
               </h2>
-              {gastos.length === 0 ? <p className="text-muted">Nenhum gasto registrado ainda.</p> : <Distribuicao gastos={gastos} total={dados.totalDespesas} />}
+              {gastos.length === 0 ? <p className="text-muted">Nenhum gasto neste mês.</p> : <Distribuicao gastos={gastos} total={dados.gastosDoMes} />}
             </section>
           </div>
         </>

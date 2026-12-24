@@ -4,12 +4,12 @@ import { expect, test } from '@playwright/test'
 import { abrirPagina, ADMIN, COMO_O_FRONT, criarContaPelaApi, entrar, novoUsuario } from './apoio'
 
 test('rota protegida pede login e volta para a página pedida; sair encerra', async ({ page }) => {
-  await page.goto('/transacoes')
+  await page.goto('/gastos')
   await expect(page).toHaveURL('/login')
   await page.getByLabel('E-mail').fill(ADMIN.email)
   await page.getByLabel('Senha', { exact: true }).fill(ADMIN.senha)
   await page.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page).toHaveURL('/transacoes')
+  await expect(page).toHaveURL('/gastos')
 
   await page.getByRole('button', { name: 'Sair' }).click()
   await expect(page).toHaveURL('/login')
@@ -19,7 +19,7 @@ test('rota protegida pede login e volta para a página pedida; sair encerra', as
 
 test('depois de sair, voltar no histórico não mostra dados da conta', async ({ page }) => {
   await entrar(page)
-  await abrirPagina(page, 'Transações')
+  await abrirPagina(page, 'Gastos')
   await abrirPagina(page, 'Perfil')
   await page.getByRole('button', { name: 'Sair' }).click()
   await expect(page).toHaveURL('/login')

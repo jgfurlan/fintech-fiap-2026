@@ -11,6 +11,11 @@ public class MutableClock extends Clock {
 
     private volatile Instant agora = Instant.now();
 
+    /** Fixa o instante; quem usar volta ao presente no fim, porque o contexto do Spring é reaproveitado. */
+    public void definir(Instant instante) {
+        agora = instante;
+    }
+
     public void avancar(Duration duracao) {
         agora = agora.plus(duracao);
     }

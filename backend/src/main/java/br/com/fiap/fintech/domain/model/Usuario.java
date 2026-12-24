@@ -27,6 +27,14 @@ public class Usuario {
     @Column(name = "dt_cadastro", nullable = false)
     private LocalDate dataCadastro;
 
+    // Só o Perfil preenche os dois; o cadastro pede o mínimo.
+    @Column(name = "dt_nascimento")
+    private LocalDate nascimento;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ds_genero", length = 20)
+    private Genero genero;
+
     protected Usuario() {
     }
 
@@ -82,5 +90,21 @@ public class Usuario {
 
     public void setDataCadastro(LocalDate dataCadastro) {
         this.dataCadastro = dataCadastro;
+    }
+
+    public LocalDate getNascimento() {
+        return nascimento;
+    }
+
+    public void setNascimento(LocalDate nascimento) {
+        this.nascimento = nascimento;
+    }
+
+    public Genero getGenero() {
+        return genero;
+    }
+
+    public void setGenero(Genero genero) {
+        this.genero = genero;
     }
 }

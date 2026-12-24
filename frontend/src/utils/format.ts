@@ -7,11 +7,41 @@ export function formatarData(iso: string) {
   return `${dia}/${mes}/${ano}`
 }
 
-// toISOString() daria a data em UTC: depois das 21h em São Paulo, já o dia seguinte.
+/** "2026-03-09T18:45:00" vira "09/03/2026 às 18:45". */
+export function formatarDataHora(iso: string) {
+  return `${formatarData(iso.slice(0, 10))} às ${iso.slice(11, 16)}`
+}
+
+// Sempre o relógio de São Paulo, qualquer que seja o fuso do navegador: é o do painel e da API.
+const partesEmSaoPaulo = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function agoraEmSaoPaulo() {
+  const partes = Object.fromEntries(partesEmSaoPaulo.formatToParts(new Date()).map((p) => [p.type, p.value]))
+  return { data: `${partes.year}-${partes.month}-${partes.day}`, hora: `${partes.hour}:${partes.minute}` }
+}
+
 export function hoje() {
-  const agora = new Date()
-  const doisDigitos = (n: number) => String(n).padStart(2, '0')
-  return `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`
+  return agoraEmSaoPaulo().data
+}
+
+export function agora() {
+  const { data, hora } = agoraEmSaoPaulo()
+  return `${data}T${hora}`
+}
+
+/** O dia anterior a `data` (AAAA-MM-DD), a última data que um campo "antes de hoje" aceita. */
+export function diaAnterior(data: string) {
+  const dia = new Date(`${data}T00:00:00Z`)
+  dia.setUTCDate(dia.getUTCDate() - 1)
+  return dia.toISOString().slice(0, 10)
 }
 
 /** Lê um valor digitado em pt-BR ("1.234,56", "1234,5" ou "1234.56"); null se não for um valor. */

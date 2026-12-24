@@ -1,18 +1,18 @@
 # Fintech FIAP 2026
 
-A personal finance app: people sign up, log in and record income and expenses by category. Each account sees only its own transactions.
+A personal finance app: people sign up, log in and record income, expenses, investments and goals, with a dashboard for the current month. Each account sees only its own data.
 
 - **What it is:** an individual academic project for the FIAP Analysis and Systems Development course (2026). All data is synthetic. It runs on your machine; there is no hosted demo.
 - **Stack:** a REST API in Spring Boot 3.5 on Java 21, with an Oracle database; a single-page front end in React 19, TypeScript, Vite and Tailwind CSS 4; end-to-end tests in Playwright; CI on GitHub Actions.
-- **Start here:** the login and transaction recording below, then [Segurança](#segurança) for login and per-user access, and [Verificações](#verificações-as-mesmas-do-ci) for how the tests run.
+- **Start here:** the login and expense recording below, then [Segurança](#segurança) for login and per-user access, and [Verificações](#verificações-as-mesmas-do-ci) for how the tests run.
 - **Built with AI agents under João's direction.**
 
-![Signing in, then adding a transaction](docs/capturas/login-transacao.gif)
+![Signing in, then adding an expense](docs/capturas/login-gasto.gif)
 
 | | |
 |---|---|
-| ![Sign-in screen](docs/capturas/login.png) | ![Dashboard with recent transactions](docs/capturas/painel.png) |
-| ![Transactions list](docs/capturas/transacoes.png) | ![Dashboard on a phone-sized screen](docs/capturas/painel-celular.png) |
+| ![Sign-in screen](docs/capturas/login.png) | ![Monthly dashboard](docs/capturas/painel.png) |
+| ![Expenses list](docs/capturas/gastos.png) | ![Dashboard on a phone-sized screen](docs/capturas/painel-celular.png) |
 
 Em português: aplicação de gestão financeira pessoal, com API REST em Spring Boot (Java 21) e SPA em React 19 com TypeScript, Vite, React Router e Tailwind CSS 4.
 
@@ -126,15 +126,15 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 
 | Perfil | E-mail | Senha |
 |---|---|---|
-| Administrador (com transações de exemplo) | `admin@fintech.com` | `admin123` |
+| Administrador (com lançamentos de exemplo) | `admin@fintech.com` | `admin123` |
 | Aluno | `aluno@example.com` | `fiap2026` |
 
 ## Banco de dados
 
 - O schema está em [backend/db/V1__schema.sql](backend/db/V1__schema.sql). Os scripts nunca apagam tabelas, e tudo que criam leva o prefixo `FIN` (`T_FIN_`, `SQ_FIN_`).
 - O Hibernate só confere o schema (`ddl-auto=validate`); ele não cria nem altera nada.
-- As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1 e depois o [V2](backend/db/V2__cadastro_sem_cpf.sql), nessa ordem e uma vez cada, rode o script de dados se quiser, e defina as três variáveis. Sem o V2, o cadastro e o script de dados falham porque o CPF ainda é obrigatório.
-- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. O Docker local aplica o [V2](backend/db/V2__cadastro_sem_cpf.sql) sozinho: ele torna o CPF opcional e troca por um valor inutilizável toda senha que não seja um hash `v1$`. Num banco antigo, as contas existentes não entram mais; a pessoa recupera o acesso por "Esqueci minha senha" (o link sai no log) ou você recria o banco local com `docker compose down -v`.
+- As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1, o [V2](backend/db/V2__cadastro_sem_cpf.sql) e o [V3](backend/db/V3__quadro5.sql), nessa ordem e uma vez cada, rode o script de dados se quiser, e defina as três variáveis. Sem o V3, o backend não sobe (o `validate` acusa o que falta) e o script de dados falha. O V3 apaga as colunas de CPF e telefone e o que havia nelas: a aplicação não usa mais esses dados.
+- No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. O Docker local aplica o [V2](backend/db/V2__cadastro_sem_cpf.sql) sozinho: ele torna o CPF opcional e troca por um valor inutilizável toda senha que não seja um hash `v1$`. Num banco antigo, as contas existentes não entram mais; a pessoa recupera o acesso por "Esqueci minha senha" (o link sai no log) ou você recria o banco local com `docker compose down -v`. O [V3](backend/db/V3__quadro5.sql) também é aplicado sozinho, na próxima subida do container, e mantém os lançamentos; como o banco já tem usuários, os dados de exemplo novos (investimentos, objetivos) só aparecem num banco recriado.
 
 ## API
 
@@ -147,10 +147,16 @@ Com o backend no ar, a API responde em `http://localhost:8080/api`. Só a origem
 | `POST /api/auth/logout` | sim | encerra a sessão |
 | `POST /api/auth/senha/relembrar` | não | pede o link de nova senha (sempre `202`) |
 | `POST /api/auth/senha/redefinir` | não | troca a senha com o token do link |
-| `GET`/`PUT /api/me` | sim | ver e alterar nome e e-mail |
+| `GET`/`PUT /api/me` | sim | ver e alterar nome, nascimento, gênero e e-mail |
 | `PUT /api/me/senha` | sim | alterar a senha (atual, nova e confirmação) |
-| `/api/me/transacoes`, `/api/me/resumo` | sim | transações e resumo de quem está logado |
+| `/api/me/receitas` | sim | receitas, da mais recente para a mais antiga |
+| `/api/me/gastos` | sim | gastos com categoria de despesa, data e hora |
+| `/api/me/investimentos` | sim | investimentos |
+| `/api/me/objetivos` | sim | objetivos, pelo prazo mais próximo |
+| `GET /api/me/painel` | sim | o mês corrente no fuso de São Paulo, o último gasto e o total investido |
 | `/api/categorias` | sim | catálogo de categorias, compartilhado |
+
+Os quatro cadastros aceitam `GET` (lista e `/{id}`), `POST` (`201`), `PUT` e `DELETE` (`204`), só com os registros de quem está logado.
 
 Nenhuma rota recebe o id do usuário: os dados vêm sempre da sessão. A listagem de usuários não existe mais.
 

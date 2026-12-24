@@ -6,7 +6,10 @@ import Marca from './Marca'
 
 const ITENS: { para: string; rotulo: string; icone: NomeIcone }[] = [
   { para: '/', rotulo: 'Início', icone: 'inicio' },
-  { para: '/transacoes', rotulo: 'Transações', icone: 'transacoes' },
+  { para: '/receitas', rotulo: 'Receitas', icone: 'entrada' },
+  { para: '/gastos', rotulo: 'Gastos', icone: 'saida' },
+  { para: '/investimentos', rotulo: 'Investimentos', icone: 'grafico' },
+  { para: '/objetivos', rotulo: 'Objetivos', icone: 'alvo' },
   { para: '/categorias', rotulo: 'Categorias', icone: 'categorias' },
   { para: '/perfil', rotulo: 'Perfil', icone: 'perfil' },
 ]

@@ -4,68 +4,55 @@ import br.com.fiap.fintech.domain.Dinheiro;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
+/** Um lançamento: receita (sem categoria) ou gasto (com categoria e hora). */
 @Entity
 @Table(name = "T_FIN_TRANSACAO")
 public class Transacao {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "sq_transacao")
-    @SequenceGenerator(name = "sq_transacao", sequenceName = "SQ_FIN_TRANSACAO", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "sq_fin_transacao")
+    @SequenceGenerator(name = "sq_fin_transacao", sequenceName = "SQ_FIN_TRANSACAO", allocationSize = 1)
     @Column(name = "id_transacao")
     private Long id;
 
-    @Column(name = "ds_transacao", nullable = false, length = 150)
+    @Column(name = "ds_transacao", length = 150)
     private String descricao;
 
     @Column(name = "vl_transacao", nullable = false, precision = 15, scale = 2)
     private BigDecimal valor;
 
     @Column(name = "dt_transacao", nullable = false)
-    private LocalDate data;
+    private LocalDateTime data;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "tp_transacao", nullable = false, length = 20)
+    @Column(name = "tp_transacao", nullable = false, length = 20, updatable = false)
     private TipoTransacao tipo;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "id_usuario", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_usuario", nullable = false, updatable = false)
     private Usuario usuario;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "id_categoria", nullable = false)
+    @JoinColumn(name = "id_categoria")
     private Categoria categoria;
-
-    @Column(name = "ds_observacao", length = 255)
-    private String observacao;
 
     protected Transacao() {
     }
 
-    public Transacao(String descricao, BigDecimal valor, LocalDate data, TipoTransacao tipo, Usuario usuario, Categoria categoria, String observacao) {
+    public Transacao(String descricao, BigDecimal valor, LocalDateTime data, TipoTransacao tipo, Usuario usuario,
+            Categoria categoria) {
         setDescricao(descricao);
         setValor(valor);
         setData(data);
-        setTipo(tipo);
-        setUsuario(usuario);
+        this.tipo = tipo;
+        this.usuario = usuario;
         setCategoria(categoria);
-        setObservacao(observacao);
-    }
-
-    @PrePersist
-    void preencherData() {
-        if (this.data == null) {
-            this.data = LocalDate.now();
-        }
     }
 
     public Long getId() {
         return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     public String getDescricao() {
@@ -84,11 +71,11 @@ public class Transacao {
         this.valor = Dinheiro.normalizar(valor);
     }
 
-    public LocalDate getData() {
+    public LocalDateTime getData() {
         return data;
     }
 
-    public void setData(LocalDate data) {
+    public void setData(LocalDateTime data) {
         this.data = data;
     }
 
@@ -96,16 +83,8 @@ public class Transacao {
         return tipo;
     }
 
-    public void setTipo(TipoTransacao tipo) {
-        this.tipo = tipo;
-    }
-
     public Usuario getUsuario() {
         return usuario;
-    }
-
-    public void setUsuario(Usuario usuario) {
-        this.usuario = usuario;
     }
 
     public Categoria getCategoria() {
@@ -114,13 +93,5 @@ public class Transacao {
 
     public void setCategoria(Categoria categoria) {
         this.categoria = categoria;
-    }
-
-    public String getObservacao() {
-        return observacao;
-    }
-
-    public void setObservacao(String observacao) {
-        this.observacao = observacao;
     }
 }

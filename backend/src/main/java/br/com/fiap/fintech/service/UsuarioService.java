@@ -67,6 +67,8 @@ public class UsuarioService {
         }
         usuario.setNome(dto.nome().trim());
         usuario.setEmail(email);
+        usuario.setNascimento(dto.nascimento());
+        usuario.setGenero(dto.genero());
         return UsuarioDTO.fromEntity(usuarioRepository.save(usuario));
     }
 
