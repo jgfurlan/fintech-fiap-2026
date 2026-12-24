@@ -400,6 +400,8 @@ O app também roda na instância Oracle da FIAP (`oracle.fiap.com.br`, porta `15
    sqlplus -L SEU_RM@//oracle.fiap.com.br:1521/SERVICO @backend/db/fiap/aplicar.sql
    ```
 
+   Se a FIAP identifica o banco por SID, em vez de `//host:1521/SERVICO` use a descrição `'SEU_RM@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=oracle.fiap.com.br)(PORT=1521))(CONNECT_DATA=(SID=SID)))'`, entre aspas simples.
+
    Sucesso: termina com `Schema da Fintech criado.`. Sem o `sqlplus`, abra o `aplicar.sql` no SQL Developer e rode-o como script (F5).
 2. No terminal que vai rodar o backend, defina `ORACLE_URL`, `ORACLE_USER` (o seu RM) e `ORACLE_PASSWORD` (a sua senha). Nunca grave isso em arquivo versionado. A URL depende de como a FIAP identifica o banco da sua conta: com nome de serviço, `jdbc:oracle:thin:@//oracle.fiap.com.br:1521/SERVICO`; com SID, `jdbc:oracle:thin:@oracle.fiap.com.br:1521:SID`. Use o nome que a FIAP informa.
 3. Suba o backend como em [Como rodar](#como-rodar-no-macos), sem o Docker. Com o perfil `dev` e um schema sem usuários, o backend carrega os usuários de teste.
