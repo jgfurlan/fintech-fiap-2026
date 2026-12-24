@@ -8,6 +8,7 @@
 // test:fiap), só para exercitar o inventário e o aplicar.sql; o destino precisa ser localhost.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -51,8 +52,15 @@ if (!RODADA_CONTAINER) {
   if (docker(['context', 'show']).stdout.trim() !== 'colima') falhar('O contexto do Docker precisa ser o colima.')
   if (docker(['image', 'inspect', IMAGEM]).status !== 0) falhar(`Falta a imagem ${IMAGEM} no Colima; baixe-a antes, sem a credencial.`)
 }
-// Uma API já no ar nesta porta, mesmo de outro banco, faria o teste passar sem provar a FIAP.
-if (!RODADA_CONTAINER && (await fetch(`http://127.0.0.1:${portaApi}/api/categorias`).then(() => true, () => false))) {
+// Tentar ligar a porta (como o Spring fará) recusa qualquer ocupante, inclusive um serviço TCP que não fala
+// HTTP; só HTTP deixaria o DDL começar e o backend falhar depois. O backend escuta em 127.0.0.1.
+const portaLivre = () =>
+  new Promise((resolve) => {
+    const servidor = createServer()
+    servidor.once('error', () => resolve(false))
+    servidor.listen(Number(portaApi), '127.0.0.1', () => servidor.close(() => resolve(true)))
+  })
+if (!RODADA_CONTAINER && !(await portaLivre())) {
   falhar(`A porta ${portaApi} já está em uso; libere-a antes (nada foi alterado).`)
 }
 const dirSql = RODADA_CONTAINER ? '/opt/fintech-db' : '/db'
@@ -147,7 +155,6 @@ if (RODADA_CONTAINER) process.exit(0)
 // O backend é o único processo, além do sqlplus, que recebe a conta e a senha; o navegador e o Vite
 // rodam depois sem elas. O log dele sai redigido e direto na pasta da rodada.
 const urlApi = `http://127.0.0.1:${portaApi}/api/categorias`
-const responde = () => fetch(urlApi).then(() => true, () => false)
 const dormir = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const nomeDoLog = join(RODADA_SAIDA, 'backend.log')
@@ -203,7 +210,7 @@ let teste
 async function pararTudo() {
   const testeParou = await pararGrupo(teste)
   const backendParou = await pararGrupo(backend)
-  return testeParou && backendParou && !(await responde())
+  return testeParou && backendParou && (await portaLivre())
 }
 let parando = false
 for (const sinal of ['SIGINT', 'SIGTERM']) {
