@@ -151,7 +151,7 @@ const responde = () => fetch(urlApi).then(() => true, () => false)
 const dormir = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const nomeDoLog = join(RODADA_SAIDA, 'backend.log')
-const backend = spawn('node', ['backend.mjs'], {
+const backend = spawn(process.execPath, ['backend.mjs'], {
   cwd: join(raiz, 'e2e'),
   env: {
     ...Object.fromEntries(Object.entries(process.env).filter(([nome]) => doSistema.includes(nome) || nome === 'JAVA_HOME')),
@@ -196,12 +196,24 @@ async function pararBackend() {
   }
   return !grupoVivo() && !(await responde())
 }
+let teste
+// O navegador e o Vite descendem do npm: o mesmo grupo é sinalizado e esperado antes do backend.
+async function pararTeste() {
+  if (!teste || teste.exitCode !== null || teste.signalCode !== null) return
+  try {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(teste.pid), '/T', '/F'], { stdio: 'ignore' })
+    else process.kill(-teste.pid, 'SIGTERM')
+  } catch {
+    // o grupo já acabou
+  }
+  await Promise.race([new Promise((resolve) => teste.once('close', resolve)), dormir(15000)])
+}
 let parando = false
 for (const sinal of ['SIGINT', 'SIGTERM']) {
   process.on(sinal, () => {
     if (parando) return
     parando = true
-    pararBackend().finally(() => process.exit(130))
+    pararTeste().then(pararBackend).finally(() => process.exit(130))
   })
 }
 
@@ -221,20 +233,28 @@ try {
 
   const { ORACLE_USER: _u, ORACLE_PASSWORD: _s, ...semSegredo } = process.env
   // Assíncrono: com spawnSync os sinais de interrupção não seriam tratados durante o Playwright.
-  const teste = spawn('npm', ['run', 'test:fiap'], {
+  teste = spawn('npm', ['run', 'test:fiap'], {
     cwd: join(raiz, 'e2e'),
     env: { ...semSegredo, E2E_ORACLE_FIAP: 'sim' },
     shell: process.platform === 'win32',
+    detached: process.platform !== 'win32',
   })
   let saida = ''
   teste.stdout.on('data', (t) => (saida += t))
   teste.stderr.on('data', (t) => (saida += t))
-  status = await new Promise((resolve) => teste.once('close', (codigo) => resolve(codigo ?? 1)))
+  // Erro de spawn (npm ausente) vira falha tratada: a limpeza do finally roda e o backend não fica solto.
+  const codigo = await new Promise((resolve, rejeitar) => {
+    teste.once('error', rejeitar)
+    teste.once('close', (c) => resolve(c ?? 1))
+  })
+  // O relatório dos testes é parte do aceite: só há sucesso depois de ele estar gravado.
   grava('test-fiap.log', saida)
-  console.log(`test:fiap terminou com status ${status}.`)
+  console.log(`test:fiap terminou com status ${codigo}.`)
+  status = codigo
 } catch (erro) {
   console.error(erro.message)
 } finally {
+  await pararTeste()
   const limpo = await pararBackend()
   console.log(`Backend parado e porta ${portaApi} ${limpo ? 'livre' : 'AINDA OCUPADA ou processo sobrando'}.`)
   if (!limpo) status = 3
