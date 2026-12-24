@@ -3,8 +3,9 @@
 //                 node scripts/empacotar.mjs --conferir arquivo.zip
 // Funciona igual no macOS e no Windows: usa o tar de cada sistema (bsdtar) para criar e listar o ZIP.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { basename, join, relative, resolve, sep } from 'node:path'
+import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const PASTAS_PROIBIDAS = ['node_modules', 'target', 'dist', 'e2e']
@@ -12,15 +13,20 @@ const PASTAS_PROIBIDAS = ['node_modules', 'target', 'dist', 'e2e']
 const INCLUIR = ['README.md', '.nvmrc', 'backend', 'frontend', 'docs/capturas']
 const NOME_DO_ZIP = 'fintech-fiap-2026.zip'
 
-/** Caminhos de um ZIP que não podem estar nele: node_modules, target, dist, e2e e arquivos .env. */
+/** Caminhos que não podem estar no ZIP: node_modules, target, dist, e2e e arquivos .env (o .env.example pode). */
 export function proibidos(caminhos) {
   return caminhos.filter((caminho) =>
-    caminho.split(/[\\/]/).some((parte) => PASTAS_PROIBIDAS.includes(parte) || (parte.startsWith('.env') && parte !== '.env.example')),
+    // Em disco do Windows e do macOS o nome vale sem distinguir caixa: .ENV e NODE_MODULES são os mesmos.
+    caminho
+      .toLowerCase()
+      .split(/[\\/]/)
+      .some((parte) => PASTAS_PROIBIDAS.includes(parte) || (parte.startsWith('.env') && parte !== '.env.example')),
   )
 }
 
-function rodar(comando, args, opcoes = {}) {
-  const resultado = spawnSync(comando, args, { stdio: 'inherit', shell: process.platform === 'win32', ...opcoes })
+// shell só para os wrappers .cmd do Windows (mvnw.cmd, npm): o tar recebe caminhos com espaços e roda sem shell.
+function rodar(comando, args, { shell = false, ...opcoes } = {}) {
+  const resultado = spawnSync(comando, args, { stdio: 'inherit', shell, ...opcoes })
   if (resultado.status !== 0) throw new Error(`Falhou (${resultado.status}): ${comando} ${args.join(' ')}`)
 }
 
@@ -40,44 +46,55 @@ export function conferir(zip) {
   return caminhos
 }
 
-function copiarSemProibidos(origem, destino) {
-  cpSync(origem, destino, {
-    recursive: true,
-    filter: (caminho) => proibidos([relative(origem, caminho)].filter(Boolean)).length === 0,
-  })
+/** Só arquivos versionados: o que o Git ignora (.npmrc local, logs) ou ainda não conhece não entra. */
+function fontesDaEntrega(raiz) {
+  const resultado = spawnSync('git', ['ls-files', '-z', '--', ...INCLUIR], { cwd: raiz, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  if (resultado.status !== 0) throw new Error(`git ls-files falhou: ${resultado.stderr}`)
+  const arquivos = resultado.stdout.split('\0').filter(Boolean)
+  const achados = proibidos(arquivos)
+  if (achados.length > 0) throw new Error(`Há caminhos proibidos entre os arquivos versionados:\n${achados.slice(0, 20).join('\n')}`)
+  return arquivos
+}
+
+/**
+ * Monta o ZIP numa pasta temporária exclusiva, confere e só então o move para `saida`.
+ * Se algo falhar, a saída e o ZIP anterior ficam como estavam.
+ */
+export function gerarZip(raiz, saida) {
+  const arquivos = fontesDaEntrega(raiz)
+  const temporaria = mkdtempSync(join(tmpdir(), 'empacotar-'))
+  try {
+    const pasta = join(temporaria, 'fintech-fiap-2026')
+    for (const arquivo of arquivos) {
+      const destino = join(pasta, ...arquivo.split('/'))
+      mkdirSync(dirname(destino), { recursive: true })
+      copyFileSync(join(raiz, ...arquivo.split('/')), destino)
+    }
+    const zip = join(temporaria, NOME_DO_ZIP)
+    rodar('tar', ['-a', '-c', '-f', zip, '-C', temporaria, 'fintech-fiap-2026'])
+    const caminhos = conferir(zip)
+    mkdirSync(saida, { recursive: true })
+    const final = join(saida, NOME_DO_ZIP)
+    // Copia para um nome provisório na própria saída e renomeia: o rename não atravessa volumes.
+    const provisorio = `${final}.novo`
+    copyFileSync(zip, provisorio)
+    renameSync(provisorio, final)
+    return { final, entradas: caminhos.length }
+  } finally {
+    rmSync(temporaria, { recursive: true, force: true })
+  }
 }
 
 function empacotar(raiz, saida) {
-  console.log('1/4 Compilando o backend')
-  rodar(process.platform === 'win32' ? 'mvnw.cmd' : './mvnw', ['-B', '-q', '-DskipTests', 'package'], { cwd: join(raiz, 'backend') })
-  console.log('2/4 Compilando o frontend')
-  rodar('npm', ['ci'], { cwd: join(raiz, 'frontend') })
-  rodar('npm', ['run', 'build'], { cwd: join(raiz, 'frontend') })
-
-  console.log('3/4 Montando a pasta da entrega')
-  mkdirSync(saida, { recursive: true })
-  const preparo = join(saida, 'preparo')
-  const pasta = join(preparo, 'fintech-fiap-2026')
-  rmSync(preparo, { recursive: true, force: true })
-  mkdirSync(pasta, { recursive: true })
-  for (const item of INCLUIR) {
-    const destino = join(pasta, ...item.split('/'))
-    mkdirSync(join(destino, '..'), { recursive: true })
-    copiarSemProibidos(join(raiz, ...item.split('/')), destino)
-  }
-
-  console.log('4/4 Criando e conferindo o ZIP')
-  const zip = join(saida, NOME_DO_ZIP)
-  rmSync(zip, { force: true })
-  rodar('tar', ['-a', '-c', '-f', zip, '-C', preparo, 'fintech-fiap-2026'])
-  rmSync(preparo, { recursive: true, force: true })
-  try {
-    const caminhos = conferir(zip)
-    console.log(`ZIP conferido: ${caminhos.length} entradas, nenhuma proibida. ${zip}`)
-  } catch (erro) {
-    rmSync(zip, { force: true })
-    throw erro
-  }
+  const windows = process.platform === 'win32'
+  console.log('1/3 Compilando o backend')
+  rodar(windows ? 'mvnw.cmd' : './mvnw', ['-B', '-q', '-DskipTests', 'package'], { cwd: join(raiz, 'backend'), shell: windows })
+  console.log('2/3 Compilando o frontend')
+  rodar('npm', ['ci'], { cwd: join(raiz, 'frontend'), shell: windows })
+  rodar('npm', ['run', 'build'], { cwd: join(raiz, 'frontend'), shell: windows })
+  console.log('3/3 Criando e conferindo o ZIP')
+  const { final, entradas } = gerarZip(raiz, saida)
+  console.log(`ZIP conferido: ${entradas} entradas, nenhuma proibida. ${final}`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -21,9 +21,12 @@ Em português: aplicação de gestão financeira pessoal, com API REST em Spring
 ```
 backend/    API REST (Spring Boot 3.5, Maven Wrapper, Oracle)
 frontend/   SPA (React 19, TypeScript, Vite, React Router, Tailwind CSS 4)
-e2e/        Testes de ponta a ponta (Playwright), fora da entrega
-assets/     Referências visuais (mock de destino do front)
+scripts/    Script que gera o ZIP da entrega (só no repositório)
+e2e/        Testes de ponta a ponta (Playwright), só no repositório
+assets/     Referências visuais (mock de destino do front), só no repositório
 ```
+
+O ZIP da entrega leva `README.md`, `backend/`, `frontend/`, `.nvmrc` e as imagens do README; o que está marcado "só no repositório" não vai nele. Os comandos abaixo partem da pasta `fintech-fiap-2026`, que é a raiz do projeto: a pasta que sai do ZIP extraído (se você recebeu o ZIP) ou a que o `git clone` cria. Os comandos de `scripts/` e os links para `e2e/` e `assets/` só existem no repositório clonado.
 
 ## Pré-requisitos
 
@@ -43,20 +46,21 @@ brew install --cask temurin@21
 brew install node@24 colima docker docker-compose
 mkdir -p ~/.docker/cli-plugins && ln -sf "$(brew --prefix docker-compose)/bin/docker-compose" ~/.docker/cli-plugins/docker-compose
 colima start --cpu 2 --memory 2
-git clone https://github.com/jgfurlan/fintech-fiap-2026.git
 ```
 
-Terminal 1, banco e backend. Primeiro crie o `.env` com uma senha gerada na hora:
+Obtenha o projeto. Com o ZIP, extraia-o (dois cliques no Finder ou `unzip fintech-fiap-2026.zip`); com o repositório, rode `git clone https://github.com/jgfurlan/fintech-fiap-2026.git`. Nos dois casos sobra uma pasta `fintech-fiap-2026`; abra o Terminal 1 dentro dela.
+
+Terminal 1, banco e backend. Na primeira vez, crie o `.env` com uma senha gerada na hora:
 
 ```bash
-cd fintech-fiap-2026/backend
+cd backend
 sed "s/^ORACLE_PASSWORD=$/ORACLE_PASSWORD=Fin$(openssl rand -hex 8)/" .env.example > .env
 ```
 
-Depois suba o Oracle e o backend (são estes comandos que você repete nas próximas vezes):
+Depois suba o Oracle e o backend (são estes comandos que você repete nas próximas vezes; na primeira vez, você já está em `backend`, então pule o `cd`):
 
 ```bash
-cd fintech-fiap-2026/backend
+cd backend
 colima start
 docker compose up -d --wait
 set -a; source .env; set +a
@@ -66,10 +70,10 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 
 Está pronto quando aparecer `Started FintechApplication`. A primeira subida do Oracle baixa a imagem e leva alguns minutos.
 
-Terminal 2, frontend:
+Terminal 2, frontend, aberto na pasta `fintech-fiap-2026`:
 
 ```bash
-cd fintech-fiap-2026/frontend
+cd frontend
 export PATH="$(brew --prefix node@24)/bin:$PATH"
 npm ci
 npm run dev
@@ -88,14 +92,12 @@ Instale uma vez:
 
 Abra um CMD novo e confira: `java -version` deve mostrar 21 e `node -v` deve começar com `v24`.
 
-```bat
-git clone https://github.com/jgfurlan/fintech-fiap-2026.git
-```
+Obtenha o projeto. Com o ZIP, extraia-o (botão direito, Extrair tudo) ou rode `tar -xf fintech-fiap-2026.zip`; com o repositório, rode `git clone https://github.com/jgfurlan/fintech-fiap-2026.git`. Nos dois casos sobra uma pasta `fintech-fiap-2026`; abra o CMD 1 dentro dela.
 
 CMD 1, banco e backend. Na primeira vez, copie o `.env`, abra no Bloco de Notas, preencha `ORACLE_PASSWORD` (letras e números, começando por letra) e salve:
 
 ```bat
-cd fintech-fiap-2026\backend
+cd backend
 copy .env.example .env
 notepad .env
 ```
@@ -110,10 +112,10 @@ mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
 
 Está pronto quando aparecer `Started FintechApplication`.
 
-CMD 2, frontend:
+CMD 2, frontend, aberto na pasta `fintech-fiap-2026`:
 
 ```bat
-cd fintech-fiap-2026\frontend
+cd frontend
 npm ci
 npm run dev
 ```
@@ -144,6 +146,7 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 | `ORACLE_USER` | backend | sim | usuário do banco (local: `fintech`) |
 | `ORACLE_PASSWORD` | backend | sim | senha do banco; nunca vai para o Git nem para o ZIP |
 | `FINTECH_ORIGEM_DO_FRONT` | backend | não | origem do front aceita pelo CORS e pela defesa contra CSRF (padrão `http://localhost:5173`) |
+| `API_TARGET` | frontend (Vite) | não | destino do proxy de `/api` no `npm run dev` (padrão `http://localhost:8080`); só muda se o backend estiver em outra porta ou máquina |
 | `SPRING_PROFILES_ACTIVE` | backend | não | `dev` carrega os [usuários de teste](#usuários-de-teste) num banco vazio |
 
 Sem as três primeiras, o backend não sobe. Para o Docker local, copie `backend/.env.example` para `backend/.env`; o Git e o ZIP ignoram esse arquivo.
@@ -259,7 +262,7 @@ erDiagram
     }
 ```
 
-Cada tabela tem uma sequência própria (`SQ_FIN_USUARIO`, `SQ_FIN_CATEGORIA`, `SQ_FIN_TRANSACAO`, `SQ_FIN_INVESTIMENTO`, `SQ_FIN_OBJETIVO`). Restrições que o diagrama não mostra: `tp_transacao` é `RECEITA` ou `DESPESA`; a receita não tem categoria e o gasto sempre tem; `tp_categoria` é `RECEITA`, `DESPESA` ou `AMBOS`; `tp_investimento` é `CDB`, `TESOURO`, `POUPANCA`, `FIIS` ou `ACOES`; o vencimento não pode ser antes da data do investimento. Excluir um usuário apaga seus lançamentos, investimentos e objetivos.
+Cada tabela tem uma sequência própria (`SQ_FIN_USUARIO`, `SQ_FIN_CATEGORIA`, `SQ_FIN_TRANSACAO`, `SQ_FIN_INVESTIMENTO`, `SQ_FIN_OBJETIVO`). Restrições que o diagrama não mostra: `tp_transacao` é `RECEITA` ou `DESPESA`; a receita não tem categoria e o gasto sempre tem; a descrição é obrigatória na receita e opcional no gasto; `tp_categoria` é `RECEITA`, `DESPESA` ou `AMBOS`; `tp_investimento` é `CDB`, `TESOURO`, `POUPANCA`, `FIIS` ou `ACOES`; o vencimento não pode ser antes da data do investimento. Excluir um usuário apaga seus lançamentos, investimentos e objetivos.
 
 ## Diagrama de classes
 
@@ -363,7 +366,7 @@ classDiagram
     Usuario "1" --> "*" Transacao
     Usuario "1" --> "*" Investimento
     Usuario "1" --> "*" Objetivo
-    Categoria "1" --> "*" Transacao
+    Categoria "0..1" --> "*" Transacao
     Usuario --> Genero
     Transacao --> TipoTransacao
     Categoria --> TipoCategoria
@@ -385,19 +388,25 @@ classDiagram
     AutenticacaoInterceptor --> SessaoAtual
 ```
 
-Cada serviço usa o repositório Spring Data da sua entidade (`UsuarioRepository`, `TransacaoRepository`, `CategoriaRepository`, `InvestimentoRepository`, `ObjetivoRepository`). Os controllers recebem e devolvem DTOs, nunca as entidades.
+Cada serviço usa os repositórios Spring Data de que precisa (`UsuarioRepository`, `TransacaoRepository`, `CategoriaRepository`, `InvestimentoRepository`, `ObjetivoRepository`): por exemplo, `GastoService` usa os de usuário, transação e categoria, e `PainelService` os de usuário, transação e investimento. A categoria da transação é opcional na classe porque a receita não tem categoria; o gasto sempre tem. Os controllers recebem e devolvem DTOs, nunca as entidades.
 
 ## Rodar na Oracle da FIAP
 
 O app também roda na instância Oracle da FIAP (`oracle.fiap.com.br`, porta `1521`). Use a sua conta e crie só as tabelas novas, com o prefixo `FIN`: nenhum script cria, altera ou apaga as tabelas `TB_*` do seu schema.
 
-1. Conecte-se à sua conta com o SQL Developer (ou `sqlplus`) e rode, nesta ordem e uma vez cada, `backend/db/V1__schema.sql`, `backend/db/V2__cadastro_sem_cpf.sql` e `backend/db/V3__quadro5.sql`. Se `T_FIN_USUARIO` já existir, o V1 falha em vez de sobrescrever.
-2. No terminal que vai rodar o backend, defina `ORACLE_URL` com o serviço que a FIAP informa para a sua conta (ex.: `jdbc:oracle:thin:@oracle.fiap.com.br:1521:ORCL`), `ORACLE_USER` com o seu RM e `ORACLE_PASSWORD` com a sua senha. Nunca grave isso em arquivo versionado.
+1. Crie o schema com o [aplicar.sql](backend/db/fiap/aplicar.sql), que roda o V1, o V2 e o V3 e para no primeiro erro. Antes de qualquer criação, ele recusa a conta se ela já tiver algum objeto `T_FIN_`, `SQ_FIN_`, `IX_FIN_`, `PK_FIN_`, `UN_FIN_`, `FK_FIN_` ou `CK_FIN_`, porque o V2 e o V3 alteram tabelas `T_FIN_` e não podem rodar sobre tabelas de outra origem. Na raiz do projeto (a senha é perguntada pelo `sqlplus`):
+
+   ```bash
+   sqlplus -L SEU_RM@//oracle.fiap.com.br:1521/SERVICO @backend/db/fiap/aplicar.sql
+   ```
+
+   Sucesso: termina com `Schema da Fintech criado.`. Sem o `sqlplus`, abra o `aplicar.sql` no SQL Developer e rode-o como script (F5).
+2. No terminal que vai rodar o backend, defina `ORACLE_URL`, `ORACLE_USER` (o seu RM) e `ORACLE_PASSWORD` (a sua senha). Nunca grave isso em arquivo versionado. A URL depende de como a FIAP identifica o banco da sua conta: com nome de serviço, `jdbc:oracle:thin:@//oracle.fiap.com.br:1521/SERVICO`; com SID, `jdbc:oracle:thin:@oracle.fiap.com.br:1521:SID`. Use o nome que a FIAP informa.
 3. Suba o backend como em [Como rodar](#como-rodar-no-macos), sem o Docker. Com o perfil `dev` e um schema sem usuários, o backend carrega os usuários de teste.
 
 ## Empacotar a entrega
 
-O script compila o backend e o frontend, monta a pasta com `README.md`, `backend`, `frontend` e as imagens do README, cria o ZIP (sem senha) e o confere. Se o ZIP tiver `node_modules`, `target`, `dist`, `e2e` ou qualquer `.env` (o `.env.example` pode), o script apaga o ZIP e sai com erro.
+O script compila o backend e o frontend, junta os arquivos versionados de `README.md`, `backend`, `frontend` e das imagens do README (o que o Git ignora, como `.env`, não entra), cria o ZIP (sem senha) numa pasta temporária e o confere. Se achar `node_modules`, `target`, `dist`, `e2e` ou qualquer `.env` (o `.env.example` pode), em qualquer combinação de maiúsculas e minúsculas, ele sai com erro e não publica ZIP; um ZIP anterior em `entrega/` fica como estava.
 
 macOS (Terminal), na raiz do repositório:
 
@@ -413,7 +422,7 @@ Windows (CMD), na raiz do repositório:
 node scripts\empacotar.mjs
 ```
 
-Sucesso: a última linha começa com `ZIP conferido` e o arquivo `entrega/fintech-fiap-2026.zip` existe. Para conferir um ZIP já pronto: `node scripts/empacotar.mjs --conferir entrega/fintech-fiap-2026.zip`. O teste do script roda com `node --test scripts`. O link para `e2e/README.md` neste arquivo só funciona no repositório, já que o ZIP não leva o `e2e`.
+Sucesso: a última linha começa com `ZIP conferido` e o arquivo `entrega/fintech-fiap-2026.zip` existe. Para conferir um ZIP já pronto: `node scripts/empacotar.mjs --conferir entrega/fintech-fiap-2026.zip`. O teste do script roda com `node --test scripts`. Os links para `e2e/` e `assets/` só funcionam no repositório.
 
 ## API
 
@@ -433,7 +442,8 @@ Com o backend no ar, a API responde em `http://localhost:8080/api`. Só a origem
 | `/api/me/investimentos` | sim | investimentos |
 | `/api/me/objetivos` | sim | objetivos, pelo prazo mais próximo |
 | `GET /api/me/painel` | sim | o mês corrente no fuso de São Paulo, o último gasto e o total investido |
-| `/api/categorias` | sim | catálogo de categorias, compartilhado |
+| `GET /api/categorias`, `GET /api/categorias/{id}`, `GET /api/categorias/tipo/{tipo}` | sim | catálogo de categorias, compartilhado; `tipo` é `RECEITA`, `DESPESA` ou `AMBOS` |
+| `POST /api/categorias`, `PUT`/`DELETE /api/categorias/{id}` | sim | criar, alterar e excluir categoria (qualquer pessoa logada; não há dono) |
 
 Os quatro cadastros aceitam `GET` (lista e `/{id}`), `POST` (`201`), `PUT` e `DELETE` (`204`), só com os registros de quem está logado.
 
@@ -485,7 +495,7 @@ E em `frontend`:
 npm ci && npm run typecheck && npm run lint && npm run build
 ```
 
-Os testes de ponta a ponta rodam só localmente; veja [e2e/README.md](e2e/README.md).
+Os testes de ponta a ponta rodam só localmente; veja [e2e/README.md](e2e/README.md) (só no repositório; o ZIP não leva o `e2e`).
 
 ## Versão anterior
 
