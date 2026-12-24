@@ -48,7 +48,7 @@ mkdir -p ~/.docker/cli-plugins && ln -sf "$(brew --prefix docker-compose)/bin/do
 colima start --cpu 2 --memory 2
 ```
 
-Obtenha o projeto. Com o ZIP, extraia-o (dois cliques no Finder ou `unzip fintech-fiap-2026.zip`); com o repositório, rode `git clone https://github.com/jgfurlan/fintech-fiap-2026.git`. Nos dois casos sobra uma pasta `fintech-fiap-2026`; abra o Terminal 1 dentro dela.
+Obtenha o projeto. Com o ZIP, extraia-o (dois cliques no Finder ou `unzip fintech-fiap-2026.zip`); com o repositório, rode `git clone https://github.com/jgfurlan/fintech-fiap-2026.git`. Nos dois casos sobra uma pasta `fintech-fiap-2026`; abra o Terminal 1 dentro dela. A raiz certa é a pasta que mostra `README.md`, `backend` e `frontend` quando você roda `ls`; se ela só mostrar outra pasta `fintech-fiap-2026` (o Finder às vezes extrai assim), entre nela com `cd fintech-fiap-2026`.
 
 Terminal 1, banco e backend. Na primeira vez, crie o `.env` com uma senha gerada na hora:
 
@@ -92,7 +92,7 @@ Instale uma vez:
 
 Abra um CMD novo e confira: `java -version` deve mostrar 21 e `node -v` deve começar com `v24`.
 
-Obtenha o projeto. Com o ZIP, extraia-o (botão direito, Extrair tudo) ou rode `tar -xf fintech-fiap-2026.zip`; com o repositório, rode `git clone https://github.com/jgfurlan/fintech-fiap-2026.git`. Nos dois casos sobra uma pasta `fintech-fiap-2026`; abra o CMD 1 dentro dela.
+Obtenha o projeto. Com o ZIP, extraia-o (botão direito, Extrair tudo) ou rode `tar -xf fintech-fiap-2026.zip`; com o repositório, rode `git clone https://github.com/jgfurlan/fintech-fiap-2026.git`. Nos dois casos sobra uma pasta `fintech-fiap-2026`; abra o CMD 1 dentro dela. A raiz certa é a pasta que mostra `README.md`, `backend` e `frontend` quando você roda `dir`; se ela só mostrar outra pasta `fintech-fiap-2026` (o Explorer às vezes extrai assim, com uma pasta dentro da outra), entre nela com `cd fintech-fiap-2026`.
 
 CMD 1, banco e backend, aberto na pasta `fintech-fiap-2026`. Entre em `backend` (nas próximas vezes, comece daqui):
 

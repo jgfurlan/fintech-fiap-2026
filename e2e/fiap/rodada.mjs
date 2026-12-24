@@ -132,10 +132,12 @@ if (!depois) falhar('Resultado desconhecido: não consegui ler o inventário dep
 const novos = [...depois].filter((l) => !antes.has(l)).sort()
 const sumiram = [...antes].filter((l) => !depois.has(l)).sort()
 const foraDeFin = novos.filter((l) => !FAMILIA_FIN.test(l))
-const candidatos = novos.filter(candidato)
+// Só com aplicar.sql inteiro bem-sucedido há prova de origem: a trava recusou colisões antes do DDL e cada
+// CREATE falharia diante de um nome existente. Com falha no meio, o delta fica só como diagnóstico.
+const candidatos = aplicar.status === 0 ? novos.filter(candidato) : []
 const resumo = `antes=${antes.size} depois=${depois.size} novos=${novos.length} candidatos=${candidatos.length} sumiram=${sumiram.length} novos-fora-de-FIN=${foraDeFin.length} aplicar-status=${aplicar.status}`
 grava('delta-diagnostico.txt', `# Diferença do inventário, só para diagnóstico. Não é lista de DROP.\n${novos.join('\n')}\n`)
-grava('candidatos-limpeza.txt', `# Novos desta rodada com nome e tipo declarados nas migrações V1 a V3. Só estes podem ser apagados, e só se o capitão pedir.\n${candidatos.join('\n')}\n`)
+grava('candidatos-limpeza.txt', `# Criados por esta rodada (aplicar.sql terminou com sucesso), com nome e tipo declarados em V1 a V3. Só estes podem ser apagados, e só se o capitão pedir; vazio se a aplicação falhou.\n${candidatos.join('\n')}\n`)
 grava('resultado.txt', `${resumo}\n`)
 console.log(`Objetos novos: ${novos.length}, candidatos a limpeza: ${candidatos.length}. Sumiram: ${sumiram.length}. Novos fora das famílias FIN: ${foraDeFin.length}.`)
 if (sumiram.length > 0 || foraDeFin.length > 0) falhar('Algo que existia sumiu ou algo fora das famílias FIN surgiu; confira resultado.txt e delta-diagnostico.txt. Nada foi apagado nem repetido.')
@@ -148,6 +150,7 @@ const urlApi = `http://127.0.0.1:${portaApi}/api/categorias`
 const responde = () => fetch(urlApi).then(() => true, () => false)
 const dormir = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const nomeDoLog = join(RODADA_SAIDA, 'backend.log')
 const backend = spawn('node', ['backend.mjs'], {
   cwd: join(raiz, 'e2e'),
   env: {
@@ -157,53 +160,83 @@ const backend = spawn('node', ['backend.mjs'], {
     ORACLE_PASSWORD,
     E2E_API_PORT: portaApi,
     E2E_WEB_PORT: process.env.E2E_WEB_PORT ?? '5173',
-    E2E_BACKEND_LOG: join(RODADA_SAIDA, 'backend.log'),
+    E2E_BACKEND_LOG: nomeDoLog,
   },
   stdio: 'ignore',
   detached: process.platform !== 'win32',
 })
 const encerrado = new Promise((resolve) => backend.once('close', resolve))
-
-// Maven e Java são netos deste processo: sinaliza o grupo todo (taskkill /T no Windows) e espera o
-// wrapper fechar o log e sair, para a porta e o arquivo estarem livres quando a rodada terminar.
-async function pararBackend() {
-  if (backend.exitCode !== null || backend.signalCode !== null) return
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(backend.pid), '/T', '/F'], { stdio: 'ignore' })
-  else process.kill(-backend.pid, 'SIGTERM')
-  await Promise.race([encerrado, dormir(30000)])
-  if (backend.exitCode === null && backend.signalCode === null && process.platform !== 'win32') {
-    process.kill(-backend.pid, 'SIGKILL')
-    await Promise.race([encerrado, dormir(5000)])
+const grupoVivo = () => {
+  if (process.platform === 'win32') return backend.exitCode === null
+  try {
+    process.kill(-backend.pid, 0)
+    return true
+  } catch {
+    return false
   }
 }
-for (const sinal of ['SIGINT', 'SIGTERM']) {
-  process.on(sinal, () => pararBackend().finally(() => process.exit(130)))
+const sinalizar = (sinal) => {
+  try {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(backend.pid), '/T', '/F'], { stdio: 'ignore' })
+    else process.kill(-backend.pid, sinal)
+  } catch {
+    // o grupo já acabou
+  }
 }
+
+// Maven e Java são netos deste processo: sinaliza o grupo todo e espera o wrapper fechar o log e o grupo
+// inteiro sumir. Devolve false se algo sobrou ou a porta ainda responde; aí a rodada não conta como sucesso.
+async function pararBackend() {
+  sinalizar('SIGTERM')
+  await Promise.race([encerrado, dormir(30000)])
+  for (let i = 0; i < 30 && grupoVivo(); i++) await dormir(500)
+  if (grupoVivo()) {
+    sinalizar('SIGKILL')
+    for (let i = 0; i < 20 && grupoVivo(); i++) await dormir(500)
+  }
+  return !grupoVivo() && !(await responde())
+}
+let parando = false
+for (const sinal of ['SIGINT', 'SIGTERM']) {
+  process.on(sinal, () => {
+    if (parando) return
+    parando = true
+    pararBackend().finally(() => process.exit(130))
+  })
+}
+
+// Pronto = o log redigido deste backend diz que o Spring subiu e a API responde sem erro de servidor.
+// Se outro processo tomasse a porta durante o DDL, o Spring daqui falharia ao ligar e a linha não sairia.
+const subiu = () => existsSync(nomeDoLog) && /Started \w+ in [\d.]+ seconds/.test(readFileSync(nomeDoLog, 'utf8'))
+const apiSemErro = () => fetch(urlApi).then((r) => r.status < 500, () => false)
 
 let status = 1
 try {
   let pronto = false
   for (let i = 0; i < 120 && !pronto && backend.exitCode === null; i++) {
-    pronto = await responde()
+    pronto = subiu() && (await apiSemErro())
     if (!pronto) await dormir(2000)
   }
   if (!pronto || backend.exitCode !== null) throw new Error('O backend desta rodada não subiu; veja backend.log na pasta da rodada.')
 
   const { ORACLE_USER: _u, ORACLE_PASSWORD: _s, ...semSegredo } = process.env
-  const teste = spawnSync('npm', ['run', 'test:fiap'], {
+  // Assíncrono: com spawnSync os sinais de interrupção não seriam tratados durante o Playwright.
+  const teste = spawn('npm', ['run', 'test:fiap'], {
     cwd: join(raiz, 'e2e'),
     env: { ...semSegredo, E2E_ORACLE_FIAP: 'sim' },
-    encoding: 'utf8',
     shell: process.platform === 'win32',
-    maxBuffer: 64 * 1024 * 1024,
   })
-  grava('test-fiap.log', `${teste.stdout}${teste.stderr}`)
-  console.log(`test:fiap terminou com status ${teste.status}.`)
-  status = teste.status ?? 1
+  let saida = ''
+  teste.stdout.on('data', (t) => (saida += t))
+  teste.stderr.on('data', (t) => (saida += t))
+  status = await new Promise((resolve) => teste.once('close', (codigo) => resolve(codigo ?? 1)))
+  grava('test-fiap.log', saida)
+  console.log(`test:fiap terminou com status ${status}.`)
 } catch (erro) {
   console.error(erro.message)
 } finally {
-  await pararBackend()
-  console.log(`Porta ${portaApi} ${(await responde()) ? 'ainda ocupada' : 'livre'}.`)
+  const limpo = await pararBackend()
+  console.log(`Backend parado e porta ${portaApi} ${limpo ? 'livre' : 'AINDA OCUPADA ou processo sobrando'}.`)
+  if (!limpo) status = 3
 }
 process.exit(status)

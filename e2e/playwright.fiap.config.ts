@@ -19,6 +19,12 @@ if (process.env.E2E_ORACLE_FIAP !== 'sim' || !destinoFiap) {
   )
 }
 
+// O launcher (fiap/rodada.mjs) tira a conta e a senha do ambiente antes de chamar este comando; avulso, o
+// terminal poderia repassá-las ao Vite e ao navegador, então a rodada recusa se elas ainda estiverem aí.
+if (process.env.ORACLE_USER || process.env.ORACLE_PASSWORD) {
+  throw new Error('Esta rodada recusa rodar com ORACLE_USER ou ORACLE_PASSWORD no ambiente; use e2e/fiap/rodada.mjs, que os mantém fora do navegador.')
+}
+
 export default defineConfig({
   testDir: './tests',
   // Um único arquivo, escrito para não gravar nada; argumentos a mais do test:fiap só estreitam a escolha.
