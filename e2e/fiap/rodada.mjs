@@ -7,7 +7,7 @@
 // RODADA_CONTAINER=<nome> troca a FIAP por um Oracle descartável local (docker exec, sem backend nem
 // test:fiap), só para exercitar o inventário e o aplicar.sql; o destino precisa ser localhost.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,6 +15,7 @@ const { ORACLE_URL = '', ORACLE_USER = '', ORACLE_PASSWORD = '', RODADA_SAIDA = 
 const raiz = fileURLToPath(new URL('../..', import.meta.url))
 const IMAGEM = 'gvenzl/oracle-free:23-slim'
 const FAMILIA_FIN = /\|(T|SQ|IX|PK|UN|FK|CK)_FIN_/
+const TIPO_DA_FAMILIA = { T: 'TABLE', SQ: 'SEQUENCE', IX: 'INDEX', PK: 'INDEX', UN: 'INDEX' }
 const portaApi = process.env.E2E_API_PORT ?? '8080'
 
 const falhar = (mensagem, codigo = 1) => {
@@ -50,6 +51,10 @@ if (!RODADA_CONTAINER) {
   if (docker(['context', 'show']).stdout.trim() !== 'colima') falhar('O contexto do Docker precisa ser o colima.')
   if (docker(['image', 'inspect', IMAGEM]).status !== 0) falhar(`Falta a imagem ${IMAGEM} no Colima; baixe-a antes, sem a credencial.`)
 }
+// Uma API já no ar nesta porta, mesmo de outro banco, faria o teste passar sem provar a FIAP.
+if (!RODADA_CONTAINER && (await fetch(`http://127.0.0.1:${portaApi}/api/categorias`).then(() => true, () => false))) {
+  falhar(`A porta ${portaApi} já está em uso; libere-a antes (nada foi alterado).`)
+}
 const dirSql = RODADA_CONTAINER ? '/opt/fintech-db' : '/db'
 const sqlplus = RODADA_CONTAINER
   ? ['exec', '-i', RODADA_CONTAINER, 'sqlplus', '-L', '-s', '/nolog']
@@ -83,34 +88,66 @@ function inventario() {
 mkdirSync(RODADA_SAIDA, { recursive: true })
 const grava = (arquivo, texto) => writeFileSync(join(RODADA_SAIDA, arquivo), sem(texto))
 
+// Candidatos a limpeza futura: só o que as migrações declaram, com o tipo que a família implica.
+// Um objeto novo de origem incerta fica só no diagnóstico e nunca entra numa lista de DROP.
+const nomesDasMigracoes = new Set(
+  ['V1__schema.sql', 'V2__cadastro_sem_cpf.sql', 'V3__quadro5.sql'].flatMap((arquivo) =>
+    readFileSync(join(raiz, 'backend', 'db', arquivo), 'utf8').toUpperCase().match(/\b(?:T|SQ|IX|PK|UN|FK|CK)_FIN_\w+/g) ?? [],
+  ),
+)
+function candidato(linha) {
+  const [tipo, ...resto] = linha.split('|')
+  const nome = resto.pop()
+  if (!nomesDasMigracoes.has(nome)) return false
+  const familia = nome.split('_')[0]
+  if (tipo === 'CON') return ['PK', 'UN', 'FK', 'CK'].includes(familia)
+  return resto[0] === TIPO_DA_FAMILIA[familia]
+}
+
+// Estado conservador gravado antes do DDL: se o processo morrer no meio, é isto que fica.
+grava('resultado.txt', 'DESCONHECIDO: a rodada começou e não terminou; confira o schema antes de qualquer outra ação. Nada foi apagado nem repetido.\n')
+
 const antes = inventario()
-if (!antes) falhar('Não consegui ler o inventário antes do DDL; nada foi alterado.')
+if (!antes) {
+  grava('resultado.txt', 'NADA ALTERADO: o inventário antes do DDL falhou e o DDL não começou.\n')
+  falhar('Não consegui ler o inventário antes do DDL; nada foi alterado.')
+}
 console.log(`Destino ${host}:${porta}, ${porServico ? 'serviço' : 'SID'} ${nome}. Objetos antes: ${antes.size}.`)
 
 const aplicar = sql(`@${dirSql}/fiap/aplicar.sql "${dirSql}"`)
-grava('aplicar.log', aplicar.saida)
+// O inventário depois não pode depender de o log ter sido gravado.
+let logGravado = true
+try {
+  grava('aplicar.log', aplicar.saida)
+} catch {
+  logGravado = false
+}
 // O EXIT final do aplicar.sql só vem depois do V3: sem a frase de sucesso, a aplicação não terminou.
 if (aplicar.status === 0 && !aplicar.saida.includes('Schema da Fintech criado.')) aplicar.status = 1
-console.log(`aplicar.sql terminou com status ${aplicar.status}.`)
+console.log(`aplicar.sql terminou com status ${aplicar.status}${logGravado ? '' : ' (aplicar.log não gravado)'}.`)
 
 // O DDL do Oracle não volta com ROLLBACK: o inventário depois roda mesmo se o aplicar falhou.
 const depois = inventario()
-if (!depois) {
-  grava('resultado.txt', 'DESCONHECIDO: o inventário depois do DDL falhou; confira o schema antes de qualquer outra ação.\n')
-  falhar('Resultado desconhecido: não consegui ler o inventário depois do DDL. Nada foi apagado nem repetido.', 2)
-}
+if (!depois) falhar('Resultado desconhecido: não consegui ler o inventário depois do DDL. Nada foi apagado nem repetido.', 2)
 const novos = [...depois].filter((l) => !antes.has(l)).sort()
 const sumiram = [...antes].filter((l) => !depois.has(l)).sort()
 const foraDeFin = novos.filter((l) => !FAMILIA_FIN.test(l))
-grava('objetos-novos.txt', `${novos.join('\n')}\n`)
-grava('resultado.txt', `antes=${antes.size} depois=${depois.size} novos=${novos.length} sumiram=${sumiram.length} novos-fora-de-FIN=${foraDeFin.length} aplicar-status=${aplicar.status}\n`)
-console.log(`Objetos novos: ${novos.length}. Sumiram: ${sumiram.length}. Novos fora das famílias FIN: ${foraDeFin.length}.`)
-if (sumiram.length > 0 || foraDeFin.length > 0) falhar('Algo que existia sumiu ou algo fora das famílias FIN surgiu; confira resultado.txt. Nada foi apagado nem repetido.')
-if (aplicar.status !== 0) falhar('aplicar.sql falhou; o que ficou criado está em objetos-novos.txt. Nada foi apagado nem repetido.')
+const candidatos = novos.filter(candidato)
+const resumo = `antes=${antes.size} depois=${depois.size} novos=${novos.length} candidatos=${candidatos.length} sumiram=${sumiram.length} novos-fora-de-FIN=${foraDeFin.length} aplicar-status=${aplicar.status}`
+grava('delta-diagnostico.txt', `# Diferença do inventário, só para diagnóstico. Não é lista de DROP.\n${novos.join('\n')}\n`)
+grava('candidatos-limpeza.txt', `# Novos desta rodada com nome e tipo declarados nas migrações V1 a V3. Só estes podem ser apagados, e só se o capitão pedir.\n${candidatos.join('\n')}\n`)
+grava('resultado.txt', `${resumo}\n`)
+console.log(`Objetos novos: ${novos.length}, candidatos a limpeza: ${candidatos.length}. Sumiram: ${sumiram.length}. Novos fora das famílias FIN: ${foraDeFin.length}.`)
+if (sumiram.length > 0 || foraDeFin.length > 0) falhar('Algo que existia sumiu ou algo fora das famílias FIN surgiu; confira resultado.txt e delta-diagnostico.txt. Nada foi apagado nem repetido.')
+if (aplicar.status !== 0) falhar('aplicar.sql falhou; o que ficou criado está em delta-diagnostico.txt. Nada foi apagado nem repetido.')
 if (RODADA_CONTAINER) process.exit(0)
 
 // O backend é o único processo, além do sqlplus, que recebe a conta e a senha; o navegador e o Vite
 // rodam depois sem elas. O log dele sai redigido e direto na pasta da rodada.
+const urlApi = `http://127.0.0.1:${portaApi}/api/categorias`
+const responde = () => fetch(urlApi).then(() => true, () => false)
+const dormir = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 const backend = spawn('node', ['backend.mjs'], {
   cwd: join(raiz, 'e2e'),
   env: {
@@ -123,25 +160,50 @@ const backend = spawn('node', ['backend.mjs'], {
     E2E_BACKEND_LOG: join(RODADA_SAIDA, 'backend.log'),
   },
   stdio: 'ignore',
+  detached: process.platform !== 'win32',
 })
-const parar = () => backend.kill('SIGTERM')
-process.on('exit', parar)
+const encerrado = new Promise((resolve) => backend.once('close', resolve))
 
-let pronto = false
-for (let i = 0; i < 120 && !pronto && backend.exitCode === null; i++) {
-  pronto = await fetch(`http://127.0.0.1:${portaApi}/api/categorias`).then((r) => r.status < 500, () => false)
-  if (!pronto) await new Promise((resolve) => setTimeout(resolve, 2000))
+// Maven e Java são netos deste processo: sinaliza o grupo todo (taskkill /T no Windows) e espera o
+// wrapper fechar o log e sair, para a porta e o arquivo estarem livres quando a rodada terminar.
+async function pararBackend() {
+  if (backend.exitCode !== null || backend.signalCode !== null) return
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(backend.pid), '/T', '/F'], { stdio: 'ignore' })
+  else process.kill(-backend.pid, 'SIGTERM')
+  await Promise.race([encerrado, dormir(30000)])
+  if (backend.exitCode === null && backend.signalCode === null && process.platform !== 'win32') {
+    process.kill(-backend.pid, 'SIGKILL')
+    await Promise.race([encerrado, dormir(5000)])
+  }
 }
-if (!pronto) falhar('O backend não subiu; veja backend.log na pasta da rodada.')
+for (const sinal of ['SIGINT', 'SIGTERM']) {
+  process.on(sinal, () => pararBackend().finally(() => process.exit(130)))
+}
 
-const { ORACLE_USER: _u, ORACLE_PASSWORD: _s, ...semSegredo } = process.env
-const teste = spawnSync('npm', ['run', 'test:fiap'], {
-  cwd: join(raiz, 'e2e'),
-  env: { ...semSegredo, E2E_ORACLE_FIAP: 'sim' },
-  encoding: 'utf8',
-  shell: process.platform === 'win32',
-  maxBuffer: 64 * 1024 * 1024,
-})
-grava('test-fiap.log', `${teste.stdout}${teste.stderr}`)
-console.log(`test:fiap terminou com status ${teste.status}.`)
-process.exit(teste.status ?? 1)
+let status = 1
+try {
+  let pronto = false
+  for (let i = 0; i < 120 && !pronto && backend.exitCode === null; i++) {
+    pronto = await responde()
+    if (!pronto) await dormir(2000)
+  }
+  if (!pronto || backend.exitCode !== null) throw new Error('O backend desta rodada não subiu; veja backend.log na pasta da rodada.')
+
+  const { ORACLE_USER: _u, ORACLE_PASSWORD: _s, ...semSegredo } = process.env
+  const teste = spawnSync('npm', ['run', 'test:fiap'], {
+    cwd: join(raiz, 'e2e'),
+    env: { ...semSegredo, E2E_ORACLE_FIAP: 'sim' },
+    encoding: 'utf8',
+    shell: process.platform === 'win32',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  grava('test-fiap.log', `${teste.stdout}${teste.stderr}`)
+  console.log(`test:fiap terminou com status ${teste.status}.`)
+  status = teste.status ?? 1
+} catch (erro) {
+  console.error(erro.message)
+} finally {
+  await pararBackend()
+  console.log(`Porta ${portaApi} ${(await responde()) ? 'ainda ocupada' : 'livre'}.`)
+}
+process.exit(status)

@@ -40,5 +40,8 @@ test('o Início mostra os seis itens do mês com os números do seed', async ({ 
   await expect(cartao('Total investido')).toContainText('R$ 13.500,00')
   const ultimo = page.getByRole('region', { name: 'Último gasto' })
   await expect(ultimo).toContainText('Cinema com pipoca')
+  await expect(ultimo).toContainText(/\d{2}\/\d{2}\/\d{4} às 19:40/)
   await expect(ultimo).toContainText('R$ 75,00')
+  // 2.100,00 de 3.005,40 é 70%.
+  await expect(page.getByRole('region', { name: 'Gastos do mês por categoria' })).toContainText('R$ 2.100,00 (70%)')
 })

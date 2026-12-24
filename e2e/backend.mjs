@@ -61,4 +61,5 @@ function encaminhar(fluxo, destino) {
 encaminhar(filho.stdout, process.stdout)
 if (redigido) encaminhar(filho.stderr, process.stderr)
 for (const sinal of ['SIGINT', 'SIGTERM']) process.on(sinal, () => filho.kill(sinal))
-filho.on('exit', (codigo) => process.exit(codigo ?? 1))
+// Sair só depois de a saída do filho fechar e o log esvaziar, senão o fim do log se perde.
+filho.on('close', (codigo) => log.end(() => process.exit(codigo ?? 1)))

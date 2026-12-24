@@ -14,7 +14,7 @@ Os testes sobem o backend e o frontend sozinhos e param os dois no fim. O backen
 
 ## Rodada na Oracle da FIAP
 
-`npm run test:fiap` roda só `tests/login-e-inicio.spec.ts` (3 testes de login e Início, em `playwright.fiap.config.ts`) contra a Oracle da FIAP, depois de criar o schema com `backend/db/fiap/aplicar.sql`. Exige `ORACLE_URL` apontando para `oracle.fiap.com.br:1521`, `ORACLE_USER`, `ORACLE_PASSWORD` e `E2E_ORACLE_FIAP=sim`; com outro destino recusa rodar. O backend de teste escuta só em `127.0.0.1` e carrega o seed (só nas tabelas `T_FIN_*`). Ficam de fora os testes que criam conta ou gravam lançamento, então a rodada não deixa dados além do seed.
+A rodada inteira é `e2e/fiap/rodada.mjs`: confere o destino, cria o schema com `backend/db/fiap/aplicar.sql`, sobe o backend (único processo, além do sqlplus, que recebe usuário e senha) e só então roda `npm run test:fiap`. Ela vive no cofre de Secrets (`infinitary-secrets-axi inject --env '{...}' --id rodada-fiap -- node e2e/fiap/rodada.mjs`), com `RODADA_SAIDA` apontando para uma pasta que ainda não existe. Quem roda `npm run test:fiap` sozinho precisa de um backend já no ar e só leva `E2E_ORACLE_FIAP=sim` e `ORACLE_URL` (para `oracle.fiap.com.br:1521`); o navegador e o front nunca recebem usuário nem senha. Os 3 testes de `tests/login-e-inicio.spec.ts` (em `playwright.fiap.config.ts`) não criam conta nem gravam lançamento, então a rodada não deixa dados além do seed (só nas tabelas `T_FIN_*`). A pasta da rodada guarda `resultado.txt`, `delta-diagnostico.txt` (só diagnóstico), `candidatos-limpeza.txt` (o que as migrações declaram e o único que poderia ser apagado, se alguém pedir), `aplicar.log`, `backend.log` e `test-fiap.log`.
 
 ## Conferência manual
 
