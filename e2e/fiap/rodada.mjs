@@ -44,8 +44,8 @@ function sql(script) {
 }
 
 const INVENTARIO = `SET PAGESIZE 0 FEEDBACK OFF HEADING OFF LINESIZE 300 TRIMSPOOL ON
-SELECT 'OBJ|' || object_type || '|' || object_name FROM user_objects WHERE object_name NOT LIKE 'SYS\_%' ESCAPE '\' ORDER BY 1;
-SELECT 'CON|' || constraint_name FROM user_constraints WHERE constraint_name NOT LIKE 'SYS\_%' ESCAPE '\' ORDER BY 1;
+SELECT 'OBJ|' || object_type || '|' || object_name FROM user_objects WHERE NOT REGEXP_LIKE(object_name, '^SYS_') ORDER BY 1;
+SELECT 'CON|' || constraint_name FROM user_constraints WHERE NOT REGEXP_LIKE(constraint_name, '^SYS_') ORDER BY 1;
 EXIT`
 
 function inventario(rotulo) {
@@ -58,7 +58,7 @@ function inventario(rotulo) {
 const antes = inventario('antes')
 console.log(`Destino ${host}:${porta}, ${porServico ? 'serviço' : 'SID'} ${nome}. Objetos antes: ${antes.size}.`)
 
-const aplicar = sql(`@${dirSql}/fiap/aplicar.sql`)
+const aplicar = sql(`@${dirSql}/fiap/aplicar.sql ${dirSql}`)
 grava('aplicar.log', aplicar.saida)
 console.log(`aplicar.sql terminou com status ${aplicar.status}.`)
 

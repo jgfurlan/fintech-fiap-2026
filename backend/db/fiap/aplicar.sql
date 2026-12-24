@@ -1,6 +1,8 @@
 -- Cria o schema da Fintech numa conta Oracle que já tem outras tabelas (como a da FIAP).
 -- Uso, na raiz do projeto, sem a senha na linha de comando (o sqlplus a pergunta):
---   sqlplus -L SEU_RM@//oracle.fiap.com.br:1521/SERVICO @backend/db/fiap/aplicar.sql
+--   sqlplus -L SEU_RM@//oracle.fiap.com.br:1521/SERVICO @backend/db/fiap/aplicar.sql backend/db
+-- O argumento é a pasta com o V1, o V2 e o V3: o sqlplus não resolve "../" a partir do script, e um
+-- caminho relativo ao diretório atual só vale se você roda na raiz do projeto.
 -- Para no primeiro erro. Antes de qualquer DDL, recusa a conta se ela já tiver qualquer objeto das
 -- famílias T_FIN_, SQ_FIN_, IX_FIN_, PK_FIN_, UN_FIN_, FK_FIN_ ou CK_FIN_: o V2 e o V3 alteram
 -- tabelas T_FIN_ e nunca devem rodar sobre tabelas que não foram criadas pelo V1 deste mesmo passo.
@@ -36,9 +38,9 @@ BEGIN
 END;
 /
 
-@@../V1__schema.sql
-@@../V2__cadastro_sem_cpf.sql
-@@../V3__quadro5.sql
+@&1/V1__schema.sql
+@&1/V2__cadastro_sem_cpf.sql
+@&1/V3__quadro5.sql
 
 PROMPT Schema da Fintech criado. Nenhuma tabela TB_* foi tocada.
 EXIT

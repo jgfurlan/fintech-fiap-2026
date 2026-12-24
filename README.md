@@ -402,12 +402,17 @@ O app também roda na instância Oracle da FIAP (`oracle.fiap.com.br`, porta `15
 1. Crie o schema com o [aplicar.sql](backend/db/fiap/aplicar.sql), que roda o V1, o V2 e o V3 e para no primeiro erro. Antes de qualquer criação, ele recusa a conta se ela já tiver algum objeto `T_FIN_`, `SQ_FIN_`, `IX_FIN_`, `PK_FIN_`, `UN_FIN_`, `FK_FIN_` ou `CK_FIN_`, porque o V2 e o V3 alteram tabelas `T_FIN_` e não podem rodar sobre tabelas de outra origem. Na raiz do projeto (a senha é perguntada pelo `sqlplus`):
 
    ```bash
-   sqlplus -L SEU_RM@//oracle.fiap.com.br:1521/SERVICO @backend/db/fiap/aplicar.sql
+   sqlplus -L SEU_RM@//oracle.fiap.com.br:1521/SERVICO @backend/db/fiap/aplicar.sql backend/db
    ```
 
-   Se a FIAP identifica o banco por SID, em vez de `//host:1521/SERVICO` use a descrição `'SEU_RM@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=oracle.fiap.com.br)(PORT=1521))(CONNECT_DATA=(SID=SID)))'`, entre aspas simples.
+   Se a FIAP identifica o banco por SID, troque o primeiro argumento pela descrição, entre aspas simples:
 
-   Sucesso: termina com `Schema da Fintech criado.`. Sem o `sqlplus`, abra o `aplicar.sql` no SQL Developer e rode-o como script (F5).
+   ```bash
+   sqlplus -L 'SEU_RM@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=oracle.fiap.com.br)(PORT=1521))(CONNECT_DATA=(SID=SID)))' @backend/db/fiap/aplicar.sql backend/db
+   ```
+
+
+   Sucesso: termina com `Schema da Fintech criado.`. Sem o `sqlplus`, abra o `aplicar.sql` no SQL Developer e rode-o como script (F5); quando ele perguntar o valor de `1`, informe o caminho completo da pasta `backend/db`.
 2. No terminal que vai rodar o backend, defina `ORACLE_URL`, `ORACLE_USER` (o seu RM) e `ORACLE_PASSWORD` (a sua senha). Nunca grave isso em arquivo versionado. A URL depende de como a FIAP identifica o banco da sua conta: com nome de serviço, `jdbc:oracle:thin:@//oracle.fiap.com.br:1521/SERVICO`; com SID, `jdbc:oracle:thin:@oracle.fiap.com.br:1521:SID`. Use o nome que a FIAP informa.
 3. Suba o backend a partir de `backend`, sem carregar o `.env` local (ele sobrescreveria as variáveis do passo 2) e sem o Docker. Com o perfil `dev` e um schema sem usuários, o backend carrega os usuários de teste. No macOS, com as três variáveis já exportadas:
 
