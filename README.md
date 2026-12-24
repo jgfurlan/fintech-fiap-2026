@@ -136,6 +136,285 @@ Com o perfil `dev`, o backend carrega [dados sintéticos](backend/db/seed/dados-
 - As credenciais vêm só de `ORACLE_URL`, `ORACLE_USER` e `ORACLE_PASSWORD`. Em outra instância Oracle, rode o V1, o [V2](backend/db/V2__cadastro_sem_cpf.sql) e o [V3](backend/db/V3__quadro5.sql), nessa ordem e uma vez cada, rode o script de dados se quiser, e defina as três variáveis. Sem o V3, o backend não sobe (o `validate` acusa o que falta) e o script de dados falha. O V3 apaga as colunas de CPF e telefone e o que havia nelas: a aplicação não usa mais esses dados.
 - No Docker local, o Oracle cria o schema na primeira subida e guarda os dados num volume. Se essa subida for interrompida depois da mensagem `starting up Oracle Database` do log, a próxima termina o que faltou. `docker compose down` preserva os dados; `docker compose down -v` apaga o banco local, e é o caminho para trocar a senha do `.env`. O Docker local aplica o [V2](backend/db/V2__cadastro_sem_cpf.sql) sozinho: ele torna o CPF opcional e troca por um valor inutilizável toda senha que não seja um hash `v1$`. Num banco antigo, as contas existentes não entram mais; a pessoa recupera o acesso por "Esqueci minha senha" (o link sai no log) ou você recria o banco local com `docker compose down -v`. O [V3](backend/db/V3__quadro5.sql) também é aplicado sozinho, na próxima subida do container, e mantém os lançamentos; como o banco já tem usuários, os dados de exemplo novos (investimentos, objetivos) só aparecem num banco recriado.
 
+## Variáveis de ambiente
+
+| Variável | Onde | Obrigatória | O que é |
+|---|---|---|---|
+| `ORACLE_URL` | backend | sim | URL JDBC. Local: `jdbc:oracle:thin:@//localhost:1521/FREEPDB1`. Instância da FIAP: veja [Rodar na Oracle da FIAP](#rodar-na-oracle-da-fiap) |
+| `ORACLE_USER` | backend | sim | usuário do banco (local: `fintech`) |
+| `ORACLE_PASSWORD` | backend | sim | senha do banco; nunca vai para o Git nem para o ZIP |
+| `FINTECH_ORIGEM_DO_FRONT` | backend | não | origem do front aceita pelo CORS e pela defesa contra CSRF (padrão `http://localhost:5173`) |
+| `SPRING_PROFILES_ACTIVE` | backend | não | `dev` carrega os [usuários de teste](#usuários-de-teste) num banco vazio |
+
+Sem as três primeiras, o backend não sobe. Para o Docker local, copie `backend/.env.example` para `backend/.env`; o Git e o ZIP ignoram esse arquivo.
+
+## Modelo de dados
+
+O modelo lógico mostra as entidades do negócio e como se relacionam. O físico mostra as tabelas do Oracle como os scripts [V1](backend/db/V1__schema.sql), [V2](backend/db/V2__cadastro_sem_cpf.sql) e [V3](backend/db/V3__quadro5.sql) as criam. Receitas e gastos ficam na mesma tabela, separados pelo tipo.
+
+### MER lógico
+
+```mermaid
+erDiagram
+    USUARIO ||--o{ RECEITA : "recebe"
+    USUARIO ||--o{ GASTO : "faz"
+    USUARIO ||--o{ INVESTIMENTO : "aplica"
+    USUARIO ||--o{ OBJETIVO : "define"
+    CATEGORIA ||--o{ GASTO : "classifica"
+
+    USUARIO {
+        string nome
+        string email UK
+        string senha
+        date dataCadastro
+        date nascimento
+        string genero
+    }
+    CATEGORIA {
+        string nome
+        string descricao
+        string icone
+        decimal limiteMensal
+        string tipo
+    }
+    RECEITA {
+        string descricao
+        decimal valor
+        date data
+    }
+    GASTO {
+        string descricao
+        decimal valor
+        datetime dataHora
+    }
+    INVESTIMENTO {
+        string tipo
+        string nome
+        string instituicao
+        decimal valor
+        date data
+        date vencimento
+    }
+    OBJETIVO {
+        string nome
+        string descricao
+        decimal valorNecessario
+        date dataAlvo
+    }
+```
+
+### MER físico
+
+```mermaid
+erDiagram
+    T_FIN_USUARIO ||--o{ T_FIN_TRANSACAO : "id_usuario"
+    T_FIN_CATEGORIA |o--o{ T_FIN_TRANSACAO : "id_categoria"
+    T_FIN_USUARIO ||--o{ T_FIN_INVESTIMENTO : "id_usuario"
+    T_FIN_USUARIO ||--o{ T_FIN_OBJETIVO : "id_usuario"
+
+    T_FIN_USUARIO {
+        NUMBER_19 id_usuario PK
+        VARCHAR2_100 nm_usuario
+        VARCHAR2_120 ds_email UK
+        VARCHAR2_100 ds_senha
+        DATE dt_cadastro
+        DATE dt_nascimento
+        VARCHAR2_20 ds_genero
+    }
+    T_FIN_CATEGORIA {
+        NUMBER_19 id_categoria PK
+        VARCHAR2_60 nm_categoria
+        VARCHAR2_255 ds_categoria
+        VARCHAR2_50 ds_icone
+        NUMBER_15_2 vl_limite_mensal
+        VARCHAR2_20 tp_categoria
+    }
+    T_FIN_TRANSACAO {
+        NUMBER_19 id_transacao PK
+        VARCHAR2_150 ds_transacao
+        NUMBER_15_2 vl_transacao
+        TIMESTAMP_0 dt_transacao
+        VARCHAR2_20 tp_transacao
+        NUMBER_19 id_usuario FK
+        NUMBER_19 id_categoria FK
+        VARCHAR2_255 ds_observacao
+    }
+    T_FIN_INVESTIMENTO {
+        NUMBER_19 id_investimento PK
+        VARCHAR2_20 tp_investimento
+        VARCHAR2_100 nm_investimento
+        VARCHAR2_100 nm_instituicao
+        NUMBER_15_2 vl_investimento
+        DATE dt_investimento
+        DATE dt_vencimento
+        NUMBER_19 id_usuario FK
+    }
+    T_FIN_OBJETIVO {
+        NUMBER_19 id_objetivo PK
+        VARCHAR2_100 nm_objetivo
+        VARCHAR2_255 ds_objetivo
+        NUMBER_15_2 vl_necessario
+        DATE dt_alvo
+        NUMBER_19 id_usuario FK
+    }
+```
+
+Cada tabela tem uma sequência própria (`SQ_FIN_USUARIO`, `SQ_FIN_CATEGORIA`, `SQ_FIN_TRANSACAO`, `SQ_FIN_INVESTIMENTO`, `SQ_FIN_OBJETIVO`). Restrições que o diagrama não mostra: `tp_transacao` é `RECEITA` ou `DESPESA`; a receita não tem categoria e o gasto sempre tem; `tp_categoria` é `RECEITA`, `DESPESA` ou `AMBOS`; `tp_investimento` é `CDB`, `TESOURO`, `POUPANCA`, `FIIS` ou `ACOES`; o vencimento não pode ser antes da data do investimento. Excluir um usuário apaga seus lançamentos, investimentos e objetivos.
+
+## Diagrama de classes
+
+```mermaid
+classDiagram
+    class Usuario {
+        Long id
+        String nome
+        String email
+        String senha
+        LocalDate dataCadastro
+        LocalDate nascimento
+        Genero genero
+    }
+    class Categoria {
+        Long id
+        String nome
+        String descricao
+        String icone
+        BigDecimal limiteMensal
+        TipoCategoria tipo
+    }
+    class Transacao {
+        Long id
+        String descricao
+        BigDecimal valor
+        LocalDateTime data
+        TipoTransacao tipo
+    }
+    class Investimento {
+        Long id
+        TipoInvestimento tipo
+        String nome
+        String instituicao
+        BigDecimal valor
+        LocalDate data
+        LocalDate vencimento
+    }
+    class Objetivo {
+        Long id
+        String nome
+        String descricao
+        BigDecimal valorNecessario
+        LocalDate dataAlvo
+    }
+    class Genero {
+        <<enumeration>>
+        FEMININO
+        MASCULINO
+        OUTRO
+        NAO_INFORMADO
+    }
+    class TipoTransacao {
+        <<enumeration>>
+        RECEITA
+        DESPESA
+    }
+    class TipoCategoria {
+        <<enumeration>>
+        RECEITA
+        DESPESA
+        AMBOS
+    }
+    class TipoInvestimento {
+        <<enumeration>>
+        CDB
+        TESOURO
+        POUPANCA
+        FIIS
+        ACOES
+    }
+    class AuthController
+    class MeController
+    class ReceitaController
+    class GastoController
+    class InvestimentoController
+    class ObjetivoController
+    class PainelController
+    class CategoriaController
+    class UsuarioService
+    class AutenticacaoService
+    class RedefinicaoSenhaService
+    class ReceitaService
+    class GastoService
+    class InvestimentoService
+    class ObjetivoService
+    class PainelService
+    class CategoriaService
+    class SenhaHash {
+        gerar(senha) String
+        confere(senha, guardado) boolean
+    }
+    class SessaoAtual {
+        abrir(pedido, usuarioId)
+        usuarioId(pedido) Optional
+        encerrar(pedido)
+    }
+    class AutenticacaoInterceptor
+    class DefesaCsrfInterceptor
+
+    Usuario "1" --> "*" Transacao
+    Usuario "1" --> "*" Investimento
+    Usuario "1" --> "*" Objetivo
+    Categoria "1" --> "*" Transacao
+    Usuario --> Genero
+    Transacao --> TipoTransacao
+    Categoria --> TipoCategoria
+    Investimento --> TipoInvestimento
+
+    AuthController --> UsuarioService
+    AuthController --> AutenticacaoService
+    AuthController --> RedefinicaoSenhaService
+    MeController --> UsuarioService
+    ReceitaController --> ReceitaService
+    GastoController --> GastoService
+    InvestimentoController --> InvestimentoService
+    ObjetivoController --> ObjetivoService
+    PainelController --> PainelService
+    CategoriaController --> CategoriaService
+    UsuarioService --> SenhaHash
+    AutenticacaoService --> SenhaHash
+    RedefinicaoSenhaService --> SenhaHash
+    AutenticacaoInterceptor --> SessaoAtual
+```
+
+Cada serviço usa o repositório Spring Data da sua entidade (`UsuarioRepository`, `TransacaoRepository`, `CategoriaRepository`, `InvestimentoRepository`, `ObjetivoRepository`). Os controllers recebem e devolvem DTOs, nunca as entidades.
+
+## Rodar na Oracle da FIAP
+
+O app também roda na instância Oracle da FIAP (`oracle.fiap.com.br`, porta `1521`). Use a sua conta e crie só as tabelas novas, com o prefixo `FIN`: nenhum script cria, altera ou apaga as tabelas `TB_*` do seu schema.
+
+1. Conecte-se à sua conta com o SQL Developer (ou `sqlplus`) e rode, nesta ordem e uma vez cada, `backend/db/V1__schema.sql`, `backend/db/V2__cadastro_sem_cpf.sql` e `backend/db/V3__quadro5.sql`. Se `T_FIN_USUARIO` já existir, o V1 falha em vez de sobrescrever.
+2. No terminal que vai rodar o backend, defina `ORACLE_URL` com o serviço que a FIAP informa para a sua conta (ex.: `jdbc:oracle:thin:@oracle.fiap.com.br:1521:ORCL`), `ORACLE_USER` com o seu RM e `ORACLE_PASSWORD` com a sua senha. Nunca grave isso em arquivo versionado.
+3. Suba o backend como em [Como rodar](#como-rodar-no-macos), sem o Docker. Com o perfil `dev` e um schema sem usuários, o backend carrega os usuários de teste.
+
+## Empacotar a entrega
+
+O script compila o backend e o frontend, monta a pasta com `README.md`, `backend`, `frontend` e as imagens do README, cria o ZIP (sem senha) e o confere. Se o ZIP tiver `node_modules`, `target`, `dist`, `e2e` ou qualquer `.env` (o `.env.example` pode), o script apaga o ZIP e sai com erro.
+
+macOS (Terminal), na raiz do repositório:
+
+```bash
+export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+export PATH="$(brew --prefix node@24)/bin:$PATH"
+node scripts/empacotar.mjs
+```
+
+Windows (CMD), na raiz do repositório:
+
+```bat
+node scripts\empacotar.mjs
+```
+
+Sucesso: a última linha começa com `ZIP conferido` e o arquivo `entrega/fintech-fiap-2026.zip` existe. Para conferir um ZIP já pronto: `node scripts/empacotar.mjs --conferir entrega/fintech-fiap-2026.zip`. O teste do script roda com `node --test scripts`. O link para `e2e/README.md` neste arquivo só funciona no repositório, já que o ZIP não leva o `e2e`.
+
 ## API
 
 Com o backend no ar, a API responde em `http://localhost:8080/api`. Só a origem `http://localhost:5173` (ou a de `FINTECH_ORIGEM_DO_FRONT`) pode chamá-la pelo navegador. Os erros seguem o formato ProblemDetail ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)); na validação, o campo `errors` traz a mensagem de cada campo.
