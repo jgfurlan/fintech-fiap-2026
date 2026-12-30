@@ -7,7 +7,7 @@ import { cadastrar, entrar } from './apoio'
 test('conta nova começa zerada, sem os números de outra pessoa', async ({ page }) => {
   await cadastrar(page)
   await expect(page.getByRole('region', { name: 'Último gasto' })).toContainText('Nenhum gasto registrado ainda.')
-  await expect(page.getByRole('listitem').filter({ hasText: 'R$ 0,00' })).toHaveCount(99)
+  await expect(page.getByRole('listitem').filter({ hasText: 'R$ 0,00' })).toHaveCount(4)
 })
 
 for (const [atalho, pagina] of [
