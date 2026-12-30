@@ -1,5 +1,7 @@
 # Fintech FIAP 2026
 
+[![CI](https://github.com/jgfurlan/fintech-fiap-2026/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jgfurlan/fintech-fiap-2026/actions/workflows/ci.yml)
+
 A personal finance app: people sign up, log in and record income, expenses, investments and goals, with a dashboard for the current month. Each account sees only its own data.
 
 - **What it is:** an individual academic project for the FIAP Analysis and Systems Development course (2026). All data is synthetic. It runs on your machine; there is no hosted demo.
@@ -524,7 +526,7 @@ E em `frontend`:
 npm ci && npm run typecheck && npm run lint && npm run build
 ```
 
-Os testes de ponta a ponta rodam só localmente; veja [e2e/README.md](e2e/README.md) (só no repositório; o ZIP não leva o `e2e`).
+Os testes de ponta a ponta (Playwright em Chromium contra o Oracle Free em container) também rodam no CI, com traces guardados como artefato; para rodar localmente, veja [e2e/README.md](e2e/README.md) (só no repositório; o ZIP não leva o `e2e`).
 
 ## Versão anterior
 

@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -107,3 +109,77 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e:
+    name: E2E — Playwright (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+
+      - name: Set Oracle credentials for this run
+        run: |
+          password="Fin$(openssl rand -hex 12)"
+          echo "::add-mask::$password"
+          {
+            echo "ORACLE_URL=jdbc:oracle:thin:@//localhost:1521/FREEPDB1"
+            echo "ORACLE_USER=fintech"
+            echo "ORACLE_PASSWORD=$password"
+            echo "E2E_ORACLE_DESCARTAVEL=sim"
+          } >> "$GITHUB_ENV"
+
+      - name: Start Oracle Database Free
+        working-directory: backend
+        timeout-minutes: 15
+        run: docker compose up -d --wait --wait-timeout 600
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install E2E dependencies and Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Typecheck E2E
+        working-directory: e2e
+        run: npm run typecheck
+
+      - name: Run Playwright E2E tests (Chromium)
+        id: e2e
+        working-directory: e2e
+        run: npm test -- --project=chromium --trace on
+
+      - name: Upload Playwright traces
+        if: always() && steps.e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: e2e/test-results
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Show Oracle and backend logs
+        if: failure() || cancelled()
+        run: |
+          timeout 60 docker compose -f backend/docker-compose.yml logs --tail 200 oracle || true
+          tail -n 200 e2e/backend.log || true
