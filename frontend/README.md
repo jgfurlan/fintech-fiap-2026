@@ -1,6 +1,6 @@
 # Frontend
 
-SPA em React 19 com TypeScript estrito, Vite, React Router e Tailwind CSS 4. O visual segue o mock em [`assets/`](../assets).
+SPA em React 19 com TypeScript estrito, Vite, React Router e Tailwind CSS 4. O visual segue o mock da pasta `assets/` do repositório (ela não vai no ZIP da entrega).
 
 ```bash
 npm ci

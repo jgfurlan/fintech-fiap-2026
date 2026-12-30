@@ -24,18 +24,42 @@ Object.assign(env, {
   MAVEN_SKIP_RC: '1',
 })
 
+// Com E2E_BACKEND_LOG o log vai para esse arquivo e, com ele, a saída do terminal, sem a conta nem a
+// senha do banco (a rodada na Oracle da FIAP). Sem a variável, o log cru de sempre vai para backend.log.
+const arquivoDoLog = process.env.E2E_BACKEND_LOG
+const redigido = Boolean(arquivoDoLog)
+const sem = (texto) => (redigido ? texto.split(ORACLE_PASSWORD).join('***').split(ORACLE_USER).join('<conta>') : texto)
+
 const windows = process.platform === 'win32'
 const filho = spawn(windows ? 'mvnw.cmd' : './mvnw', ['-q', 'spring-boot:run'], {
   cwd: new URL('../backend', import.meta.url),
   env,
-  stdio: ['inherit', 'pipe', 'inherit'],
+  stdio: ['inherit', 'pipe', redigido ? 'pipe' : 'inherit'],
   shell: windows,
 })
 // O link de "Esqueci minha senha" só existe no log do backend; o teste o lê deste arquivo.
-const log = createWriteStream(new URL('./backend.log', import.meta.url))
-filho.stdout.on('data', (trecho) => {
-  process.stdout.write(trecho)
-  log.write(trecho)
-})
+const log = createWriteStream(arquivoDoLog ?? new URL('./backend.log', import.meta.url))
+// Por linha: uma senha cortada entre dois pedaços da saída escaparia da redação.
+function encaminhar(fluxo, destino) {
+  let resto = ''
+  fluxo.setEncoding('utf8')
+  fluxo.on('data', (trecho) => {
+    const linhas = (resto + trecho).split('\n')
+    resto = linhas.pop() ?? ''
+    for (const linha of linhas) {
+      destino.write(`${sem(linha)}\n`)
+      log.write(`${sem(linha)}\n`)
+    }
+  })
+  fluxo.on('end', () => {
+    if (resto) {
+      destino.write(sem(resto))
+      log.write(sem(resto))
+    }
+  })
+}
+encaminhar(filho.stdout, process.stdout)
+if (redigido) encaminhar(filho.stderr, process.stderr)
 for (const sinal of ['SIGINT', 'SIGTERM']) process.on(sinal, () => filho.kill(sinal))
-filho.on('exit', (codigo) => process.exit(codigo ?? 1))
+// Sair só depois de a saída do filho fechar e o log esvaziar, senão o fim do log se perde.
+filho.on('close', (codigo) => log.end(() => process.exit(codigo ?? 1)))

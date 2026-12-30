@@ -7,6 +7,7 @@
   },
   "scripts": {
     "test": "node --max-old-space-size=2048 node_modules/@playwright/test/cli.js test",
+    "test:fiap": "node --max-old-space-size=2048 node_modules/@playwright/test/cli.js test -c playwright.fiap.config.ts",
     "typecheck": "tsc --noEmit",
     "browsers": "playwright install chromium firefox"
   },

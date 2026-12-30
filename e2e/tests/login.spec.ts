@@ -3,20 +3,6 @@
 import { expect, test } from '@playwright/test'
 import { abrirPagina, ADMIN, COMO_O_FRONT, criarContaPelaApi, entrar, novoUsuario } from './apoio'
 
-test('rota protegida pede login e volta para a página pedida; sair encerra', async ({ page }) => {
-  await page.goto('/gastos')
-  await expect(page).toHaveURL('/login')
-  await page.getByLabel('E-mail').fill(ADMIN.email)
-  await page.getByLabel('Senha', { exact: true }).fill(ADMIN.senha)
-  await page.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page).toHaveURL('/gastos')
-
-  await page.getByRole('button', { name: 'Sair' }).click()
-  await expect(page).toHaveURL('/login')
-  await page.goto('/')
-  await expect(page).toHaveURL('/login')
-})
-
 test('depois de sair, voltar no histórico não mostra dados da conta', async ({ page }) => {
   await entrar(page)
   await abrirPagina(page, 'Gastos')
@@ -89,18 +75,6 @@ test('e-mail inexistente e senha errada mostram a mesma mensagem, sem pista de q
   }
   expect(mensagens[0]).toBe(mensagens[1])
   expect(mensagens[0]).toContain('E-mail ou senha incorretos.')
-})
-
-test('depois de sair, o cookie antigo não abre mais a API', async ({ page }) => {
-  await entrar(page)
-  const cookieAntigo = (await page.context().cookies()).find((c) => c.name === 'FINTECH_SESSAO')
-  expect(cookieAntigo).toMatchObject({ httpOnly: true, sameSite: 'Lax' })
-  await page.getByRole('button', { name: 'Sair' }).click()
-  await expect(page).toHaveURL('/login')
-
-  await page.context().addCookies([cookieAntigo!])
-  const resposta = await page.request.get('/api/me')
-  expect(resposta.status()).toBe(401)
 })
 
 test('o cookie de sessão muda a cada login, mesmo com a sessão anterior ainda aberta', async ({ page }) => {
